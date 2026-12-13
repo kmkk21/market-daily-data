@@ -1,0 +1,384 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  .ca-wrap { display: flex; flex-direction: column; gap: var(--cds-gap-lg); font-variant-numeric: tabular-nums; }
+  .ca-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+  .ca-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: var(--cds-gap-xs) 0 0; }
+  .ca-tabs { display: flex; gap: var(--cds-gap-sm); flex-wrap: wrap; }
+  .ca-tab, .ca-range button { font: inherit; font-size: var(--cds-font-size-body); color: var(--color-fg); background-color: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-md); cursor: pointer; }
+  .ca-range button { font-size: var(--cds-font-size-caption); padding: 2px var(--cds-pad-sm); }
+  .ca-tab.on, .ca-range button.on { border-color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .ca-sec { display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
+  .ca-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); position: relative; }
+  .ca-card h3 { margin: 0 0 var(--cds-gap-xs); font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); }
+  .ca-note { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-sm); }
+  .ca-big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); }
+  .ca-verdict { margin: var(--cds-gap-sm) 0 0; font-size: var(--cds-font-size-body); line-height: 1.5; }
+  .ca-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--cds-gap-md); margin-top: var(--cds-gap-md); }
+  .ca-k { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .ca-v { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); }
+  .ca-up { color: var(--color-ok); } .ca-dn { color: var(--color-bad); }
+  .ca-chart { width: 100%; min-height: 300px; position: relative; }
+  .ca-chart.short { min-height: 170px; }
+  .ca-chart svg { display: block; width: 100%; overflow: visible; }
+  .ca-chart .tick text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+  .ca-chart .tick line, .ca-chart .domain { stroke: var(--cds-chart-grid); }
+  .ca-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-sm); font-size: var(--cds-font-size-caption); line-height: 1.45; min-width: 150px; z-index: 2; }
+  .ca-tip b { font-weight: var(--cds-font-weight-medium); }
+  .ca-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm) var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: var(--cds-gap-sm) 0 0; }
+  .ca-sw { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 4px; }
+  .ca-sw.dash { border-top-style: dashed; }
+  .ca-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--cds-gap-sm); flex-wrap: wrap; }
+  .ca-range { display: flex; gap: 4px; }
+  .ca-tablewrap { overflow-x: auto; }
+  .ca-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); }
+  .ca-table th, .ca-table td { padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; }
+  .ca-table th:first-child, .ca-table td:first-child { text-align: left; }
+  .ca-table th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+  .ca-foot { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .ca-foot summary { cursor: pointer; }
+  .ca-foot p, .ca-foot li { line-height: 1.55; }
+</style>
+
+<div class="ca-wrap">
+  <header id="top">
+    <h1 class="ca-title">나스닥 레버리지·지수 매일 차트 분석</h1>
+    <p class="ca-sub">매일 아침 전날 일봉으로 같은 규칙의 분석을 한 줄씩 쌓아 보여 줍니다. 참고용 분석이며 매매 추천이 아닙니다.</p>
+  </header>
+
+  <nav class="ca-tabs" aria-label="종목">
+    <button class="ca-tab on" type="button" data-tab="s418660">418660 TIGER 나스닥100 레버리지</button>
+    <button class="ca-tab" type="button" data-tab="sNDX">나스닥100 지수(NDX)</button>
+  </nav>
+
+  <section class="ca-sec" id="s418660" data-sym="418660">
+    <div class="ca-card" id="latest-418660" data-embeddable>
+      <h3>418660 TIGER 미국나스닥100레버리지(합성) · 최신 분석</h3>
+      <div data-draw="latest-418660" data-source="h418660" class="dash-skeleton">—</div>
+    </div>
+    <div class="ca-card" id="price-418660" data-embeddable>
+      <div class="ca-head">
+        <div>
+          <h3>가격과 확정선·목표가의 변화</h3>
+          <p class="ca-note">날마다 그날 분석에서 나온 상승·하락 확정선과 첫 목표가를 이어 그렸습니다. 종가가 확정선을 넘거나 깨는 날이 방향이 정해지는 날입니다.</p>
+        </div>
+        <div class="ca-range" role="group" aria-label="기간">
+          <button type="button" data-range="66">3개월</button><button type="button" data-range="132" class="on">6개월</button><button type="button" data-range="0">전체</button>
+        </div>
+      </div>
+      <div class="ca-chart" data-draw="price-418660" data-source="h418660"></div>
+      <div class="ca-legend">
+        <span><i class="ca-sw" style="border-color: var(--color-ok)"></i>상승 확정선</span>
+        <span><i class="ca-sw dash" style="border-color: var(--color-ok)"></i>상승 목표 1</span>
+        <span><i class="ca-sw" style="border-color: var(--color-bad)"></i>하락 확정선</span>
+        <span><i class="ca-sw dash" style="border-color: var(--color-bad)"></i>하락 목표 1</span>
+        <span><i class="ca-sw" style="border-color: var(--ca-ma20)"></i>20일선</span>
+        <span><i class="ca-sw" style="border-color: var(--ca-ma60)"></i>60일선</span>
+        <span><i class="ca-sw" style="border-color: var(--ca-ma200)"></i>200일선</span>
+      </div>
+    </div>
+    <div class="ca-card" id="score-418660" data-embeddable>
+      <h3>근거 점수의 변화</h3>
+      <p class="ca-note">위는 상승 쪽 근거 개수, 아래는 하락 쪽 근거 개수입니다. 점수는 근거의 개수일 뿐 확률이 아닙니다.</p>
+      <div class="ca-chart short" data-draw="score-418660" data-source="h418660"></div>
+    </div>
+    <div class="ca-card" id="rsi-418660" data-embeddable>
+      <h3>RSI(14)</h3>
+      <p class="ca-note">30 아래는 많이 팔린 상태(과매도), 70 위는 많이 산 상태(과매수)입니다.</p>
+      <div class="ca-chart short" data-draw="rsi-418660" data-source="h418660"></div>
+    </div>
+    <div class="ca-card" id="table-418660">
+      <h3>최근 10거래일 기록</h3>
+      <div class="ca-tablewrap">
+        <table class="ca-table" data-source="h418660" data-row-key="date">
+          <thead><tr><th data-field="date">날짜</th><th data-field="close">종가</th><th data-field="bullConfirm">상승 확정</th><th data-field="bearConfirm">하락 확정</th><th data-field="scoreUp">상승</th><th data-field="scoreDown">하락</th></tr></thead>
+          <tbody data-draw="table-418660"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="ca-sec" id="sNDX" data-sym="NDX" hidden>
+    <div class="ca-card" id="latest-NDX" data-embeddable>
+      <h3>나스닥100 지수(NDX) · 최신 분석</h3>
+      <div data-draw="latest-NDX" data-source="hNDX" class="dash-skeleton">—</div>
+    </div>
+    <div class="ca-card" id="price-NDX" data-embeddable>
+      <div class="ca-head">
+        <div>
+          <h3>가격과 확정선·목표가의 변화</h3>
+          <p class="ca-note">날마다 그날 분석에서 나온 상승·하락 확정선과 첫 목표가를 이어 그렸습니다. 종가가 확정선을 넘거나 깨는 날이 방향이 정해지는 날입니다.</p>
+        </div>
+        <div class="ca-range" role="group" aria-label="기간">
+          <button type="button" data-range="66">3개월</button><button type="button" data-range="132" class="on">6개월</button><button type="button" data-range="0">전체</button>
+        </div>
+      </div>
+      <div class="ca-chart" data-draw="price-NDX" data-source="hNDX"></div>
+      <div class="ca-legend">
+        <span><i class="ca-sw" style="border-color: var(--color-ok)"></i>상승 확정선</span>
+        <span><i class="ca-sw dash" style="border-color: var(--color-ok)"></i>상승 목표 1</span>
+        <span><i class="ca-sw" style="border-color: var(--color-bad)"></i>하락 확정선</span>
+        <span><i class="ca-sw dash" style="border-color: var(--color-bad)"></i>하락 목표 1</span>
+        <span><i class="ca-sw" style="border-color: var(--ca-ma20)"></i>20일선</span>
+        <span><i class="ca-sw" style="border-color: var(--ca-ma60)"></i>60일선</span>
+        <span><i class="ca-sw" style="border-color: var(--ca-ma200)"></i>200일선</span>
+      </div>
+    </div>
+    <div class="ca-card" id="score-NDX" data-embeddable>
+      <h3>근거 점수의 변화</h3>
+      <p class="ca-note">위는 상승 쪽 근거 개수, 아래는 하락 쪽 근거 개수입니다. 점수는 근거의 개수일 뿐 확률이 아닙니다.</p>
+      <div class="ca-chart short" data-draw="score-NDX" data-source="hNDX"></div>
+    </div>
+    <div class="ca-card" id="rsi-NDX" data-embeddable>
+      <h3>RSI(14)</h3>
+      <p class="ca-note">30 아래는 많이 팔린 상태(과매도), 70 위는 많이 산 상태(과매수)입니다.</p>
+      <div class="ca-chart short" data-draw="rsi-NDX" data-source="hNDX"></div>
+    </div>
+    <div class="ca-card" id="table-NDX">
+      <h3>최근 10거래일 기록</h3>
+      <div class="ca-tablewrap">
+        <table class="ca-table" data-source="hNDX" data-row-key="date">
+          <thead><tr><th data-field="date">날짜</th><th data-field="close">종가</th><th data-field="bullConfirm">상승 확정</th><th data-field="bearConfirm">하락 확정</th><th data-field="scoreUp">상승</th><th data-field="scoreDown">하락</th></tr></thead>
+          <tbody data-draw="table-NDX"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <details class="ca-foot" id="how">
+    <summary>이 페이지를 읽는 법과 계산 방법</summary>
+    <ul>
+      <li>상승 확정선: 종가가 이 위로 올라서면 흐름이 위로 바뀌었다고 보는 가격입니다(마지막 고점 돌파).</li>
+      <li>하락 확정선: 종가가 이 아래로 내려가면 흐름이 아래로 이어진다고 보는 가격입니다(마지막 저점 이탈). "진행 중 저점(임시)"는 이미 저점을 깨고 내려가는 중이라 지금까지의 최저가를 쓴 것입니다.</li>
+      <li>목표가: 확정선 너머의 지지·저항 구간, 빈 구간(FVG), 이동평균선, 일목 구름, 피보나치 레벨 중 가까운 것부터 고른 가격입니다.</li>
+      <li>근거 점수: 구조, 주봉, 이동평균선, 일목균형표, RSI·MACD, 거래량, 거래가 몰린 가격대 일곱 가지를 상승·하락·중립으로 판정한 개수입니다.</li>
+      <li>모든 값은 TradingView에서 쓰던 차트 분석 엔진과 같은 규칙으로, 그날까지의 일봉만 써서 계산했습니다. 그래서 과거 날짜도 그날 분석했다면 나왔을 값과 같습니다. 옵션 데이터는 과거 값을 다시 만들 수 없어 점수에서 뺐습니다.</li>
+      <li>12월 11일 이전 기록은 저장소에 쌓인 데이터로 한꺼번에 다시 계산한 값입니다. 그 뒤로는 매일 아침 한 줄씩 더해집니다.</li>
+    </ul>
+    <p>참고용 분석이며 매매 추천이 아닙니다.</p>
+  </details>
+</div>
+
+<script>
+  // 공통: 데이터 읽기, 숫자 형식, 차트 그리기
+  window.CA = {
+    range: { '418660': 132, NDX: 132 },
+    rows(id) {
+      const d = dash.data(id);
+      if (d.status !== 'ok') return { status: d.status, rows: [] };
+      const parse = d3.utcParse('%Y-%m-%d');
+      const rows = (Array.isArray(d.data) ? d.data : []).map((r) => Object.assign({}, r, { t: parse(String(r.date)) })).filter((r) => r.t && r.close != null);
+      rows.sort((a, b) => a.t - b.t);
+      return { status: 'ok', rows };
+    },
+    fmt(sym) { return sym === 'NDX' ? d3.format(',.2f') : d3.format(',.0f'); },
+    dateK: d3.utcFormat('%y.%m.%d'),
+    dateShort: d3.utcFormat('%m/%d'),
+    placeholder(el, status, h) {
+      el.replaceChildren();
+      const p = document.createElement('p');
+      p.className = 'ca-note';
+      p.style.minHeight = (h || 0) + 'px';
+      p.textContent = status === 'error' ? '이 차트의 데이터를 불러오지 못했습니다.' : status === 'loading' ? '' : '—';
+      el.appendChild(p);
+    },
+    tip(el) {
+      let t = el.querySelector('.ca-tip');
+      if (!t) { t = document.createElement('div'); t.className = 'ca-tip'; t.hidden = true; el.appendChild(t); }
+      return t;
+    },
+    line(text, val, cls) {
+      const div = document.createElement('div');
+      const s = document.createElement('span'); s.textContent = text + ' ';
+      const b = document.createElement('b'); b.textContent = val; if (cls) b.className = cls;
+      div.append(s, b);
+      return div;
+    },
+  };
+
+  // 최신 분석 카드
+  function drawLatest(el, sym, id) {
+    const { status, rows } = CA.rows(id);
+    el.classList.remove('dash-skeleton');
+    if (status !== 'ok' || !rows.length) { CA.placeholder(el, status, 80); return; }
+    const r = rows[rows.length - 1], f = CA.fmt(sym), where = 'date=' + encodeURIComponent(r.date);
+    const mk = (tag, field, text, cls) => { const e = document.createElement(tag); e.dataset.source = id; e.dataset.field = field; e.dataset.where = where; e.textContent = text; if (cls) e.className = cls; return e; };
+    el.replaceChildren();
+    const top = document.createElement('div');
+    const d = document.createElement('div'); d.className = 'ca-k'; d.append(CA.dateK(r.t) + ' 종가');
+    const big = mk('div', 'close', f(r.close), 'ca-big');
+    top.append(d, big);
+    const v = mk('p', 'verdict', r.verdict || '', 'ca-verdict');
+    const g = document.createElement('div'); g.className = 'ca-grid';
+    const cell = (k, field, val, cls, sub) => { const c = document.createElement('div'); const kk = document.createElement('div'); kk.className = 'ca-k'; kk.textContent = k; c.append(kk, mk('div', field, val, 'ca-v ' + (cls || ''))); if (sub) { const s = document.createElement('div'); s.className = 'ca-k'; s.textContent = sub; c.append(s); } return c; };
+    const pct = (p) => (p == null ? '' : '현재가에서 ' + (p >= r.close ? '+' : '') + d3.format('.1f')((p / r.close - 1) * 100) + '%');
+    g.append(
+      cell('상승 확정선', 'bullConfirm', f(r.bullConfirm), 'ca-up', pct(r.bullConfirm) + ' · ' + (r.bullConfirmKind || '')),
+      cell('하락 확정선', 'bearConfirm', f(r.bearConfirm), 'ca-dn', pct(r.bearConfirm) + ' · ' + (r.bearConfirmKind || '')),
+      cell('상승 목표 1', 'bullT1', r.bullT1 == null ? '—' : f(r.bullT1), 'ca-up', pct(r.bullT1)),
+      cell('하락 목표 1', 'bearT1', r.bearT1 == null ? '—' : f(r.bearT1), 'ca-dn', pct(r.bearT1)),
+      cell('상승 근거', 'scoreUp', String(r.scoreUp), 'ca-up', '7개 중'),
+      cell('하락 근거', 'scoreDown', String(r.scoreDown), 'ca-dn', '7개 중'),
+    );
+    const more = document.createElement('p'); more.className = 'ca-note'; more.style.marginTop = 'var(--cds-gap-md)';
+    const tg = (a, b, c) => [a, b, c].filter((x) => x != null).map(f).join(' → ');
+    more.textContent = '상승 목표: ' + tg(r.bullT1, r.bullT2, r.bullT3) + ' · 하락 목표: ' + tg(r.bearT1, r.bearT2, r.bearT3) + ' · 20일선 ' + f(r.sma20) + ' · RSI ' + r.rsi14;
+    el.append(top, v, g, more);
+  }
+
+  // 가격 차트: 캔들 + 이동평균 + 날마다의 확정선·목표가
+  function drawPrice(el, sym, id) {
+    const { status, rows: all } = CA.rows(id);
+    if (status !== 'ok' || !all.length) { CA.placeholder(el, status, 280); return; }
+    const n = CA.range[sym], rows = n ? all.slice(-n) : all, f = CA.fmt(sym);
+    el.replaceChildren();
+    const W = Math.max(280, el.clientWidth), H = W < 500 ? 300 : 360;
+    const keys = ['low', 'high', 'bullConfirm', 'bearConfirm', 'sma20', 'sma60'];
+    let lo = d3.min(rows, (r) => d3.min(keys, (k) => r[k] ?? Infinity)), hi = d3.max(rows, (r) => d3.max(keys, (k) => r[k] ?? -Infinity));
+    const t1 = rows.flatMap((r) => [r.bullT1, r.bearT1]).filter((x) => x != null);
+    lo = Math.min(lo, d3.quantile(t1.slice().sort(d3.ascending), 0.1) ?? lo); hi = Math.max(hi, d3.quantile(t1.slice().sort(d3.ascending), 0.9) ?? hi);
+    const y = d3.scaleLinear().domain([lo, hi]).nice().range([H - 24, 8]);
+    const svg = d3.select(el).append('svg').attr('height', H).attr('role', 'img').attr('aria-label', sym + ' 가격, 이동평균선, 날마다의 상승·하락 확정선과 목표가');
+    const ya = svg.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(sym === 'NDX' ? d3.format(',.0f') : d3.format(',.0f')));
+    let ml = 8; ya.selectAll('text').each(function () { ml = Math.max(ml, this.getComputedTextLength() + 12); });
+    const x = d3.scaleBand().domain(rows.map((r) => r.date)).range([ml, W - 6]).paddingInner(0.25);
+    const xc = (r) => x(r.date) + x.bandwidth() / 2;
+    ya.attr('transform', 'translate(' + ml + ',0)');
+    ya.selectAll('.tick line').attr('x2', W - ml - 6).attr('stroke', 'var(--cds-chart-grid)');
+    ya.select('.domain').remove();
+    const step = Math.max(1, Math.ceil(rows.length / Math.max(2, Math.floor((W - ml) / 70))));
+    svg.append('g').attr('transform', 'translate(0,' + (H - 24) + ')').call(d3.axisBottom(x).tickValues(rows.filter((_, i) => i % step === 0).map((r) => r.date)).tickFormat((d) => CA.dateShort(d3.utcParse('%Y-%m-%d')(d))).tickSizeOuter(0)).select('.domain').attr('stroke', 'var(--cds-chart-axis)');
+    // 목표가(점선)와 확정선(실선): 날마다 바뀌므로 계단 모양으로 잇는다
+    const stepLine = (k) => d3.line().defined((r) => r[k] != null).x(xc).y((r) => y(r[k])).curve(d3.curveStepAfter);
+    const clipId = 'clip-' + sym; svg.append('clipPath').attr('id', clipId).append('rect').attr('x', ml).attr('y', 0).attr('width', W - ml).attr('height', H - 24);
+    const g = svg.append('g').attr('clip-path', 'url(#' + clipId + ')');
+    [['bullT1', 'var(--color-ok)', '4 3', 0.6], ['bearT1', 'var(--color-bad)', '4 3', 0.6], ['bullConfirm', 'var(--color-ok)', null, 1], ['bearConfirm', 'var(--color-bad)', null, 1]].forEach(([k, c, da, op]) => {
+      g.append('path').datum(rows).attr('fill', 'none').style('stroke', c).attr('stroke-width', 1.6).attr('stroke-dasharray', da).attr('opacity', op).attr('d', stepLine(k));
+    });
+    // 캔들
+    const cw = Math.max(1, x.bandwidth());
+    const c = g.append('g').selectAll('g').data(rows).join('g');
+    c.append('line').attr('x1', xc).attr('x2', xc).attr('y1', (r) => y(r.high)).attr('y2', (r) => y(r.low)).style('stroke', (r) => (r.close >= r.open ? 'var(--color-ok)' : 'var(--color-bad)'));
+    c.append('rect').attr('x', (r) => x(r.date)).attr('width', cw).attr('y', (r) => y(Math.max(r.open, r.close))).attr('height', (r) => Math.max(1, Math.abs(y(r.open) - y(r.close)))).style('fill', (r) => (r.close >= r.open ? 'var(--color-ok)' : 'var(--color-bad)'));
+    // 이동평균
+    [['sma20', 'var(--ca-ma20)'], ['sma60', 'var(--ca-ma60)'], ['sma200', 'var(--ca-ma200)']].forEach(([k, col]) => {
+      g.append('path').datum(rows).attr('fill', 'none').style('stroke', col).attr('stroke-width', 1.3).attr('d', d3.line().defined((r) => r[k] != null).x(xc).y((r) => y(r[k])));
+    });
+    // 툴팁
+    const tip = CA.tip(el), cross = svg.append('line').attr('y1', 8).attr('y2', H - 24).style('stroke', 'var(--cds-chart-reference)').attr('opacity', 0);
+    const show = (ev) => {
+      const [px] = d3.pointer(ev, svg.node());
+      const i = Math.max(0, Math.min(rows.length - 1, Math.round((px - ml - x.bandwidth() / 2) / x.step())));
+      const r = rows[i]; if (!r) return;
+      cross.attr('x1', xc(r)).attr('x2', xc(r)).attr('opacity', 1);
+      tip.replaceChildren(CA.line(CA.dateK(r.t), ''), CA.line('종가', f(r.close)), CA.line('상승 확정', f(r.bullConfirm), 'ca-up'), CA.line('하락 확정', f(r.bearConfirm), 'ca-dn'),
+        CA.line('상승 목표', [r.bullT1, r.bullT2, r.bullT3].filter((v) => v != null).map(f).join(' → '), 'ca-up'), CA.line('하락 목표', [r.bearT1, r.bearT2, r.bearT3].filter((v) => v != null).map(f).join(' → '), 'ca-dn'),
+        CA.line('20·60·200일선', [r.sma20, r.sma60, r.sma200].map((v) => (v == null ? '—' : f(v))).join(' / ')), CA.line('점수', '상승 ' + r.scoreUp + ' · 하락 ' + r.scoreDown + ' · 중립 ' + r.scoreNeutral));
+      tip.hidden = false;
+      const tw = tip.offsetWidth, left = xc(r) + 12 + tw > W ? xc(r) - tw - 12 : xc(r) + 12;
+      tip.style.left = Math.max(0, left) + 'px'; tip.style.top = '8px';
+    };
+    svg.append('rect').attr('x', ml).attr('y', 0).attr('width', W - ml).attr('height', H - 24).attr('fill', 'transparent')
+      .on('pointermove pointerdown', show).on('pointerleave', () => { tip.hidden = true; cross.attr('opacity', 0); });
+    el.appendChild(tip);
+  }
+
+  // 점수 차트
+  function drawScore(el, sym, id) {
+    const { status, rows: all } = CA.rows(id);
+    if (status !== 'ok' || !all.length) { CA.placeholder(el, status, 150); return; }
+    const n = CA.range[sym], rows = n ? all.slice(-n) : all;
+    el.replaceChildren();
+    const W = Math.max(280, el.clientWidth), H = 170, ml = 28;
+    const y = d3.scaleLinear().domain([-7, 7]).range([H - 22, 6]);
+    const x = d3.scaleBand().domain(rows.map((r) => r.date)).range([ml, W - 6]).paddingInner(0.2);
+    const svg = d3.select(el).append('svg').attr('height', H).attr('role', 'img').attr('aria-label', sym + ' 날마다의 상승·하락 근거 개수');
+    const ya = svg.append('g').attr('transform', 'translate(' + ml + ',0)').call(d3.axisLeft(y).tickValues([-7, -4, 0, 4, 7]).tickFormat((d) => (d < 0 ? -d : d)));
+    ya.select('.domain').remove(); ya.selectAll('.tick line').attr('x2', W - ml - 6).style('stroke', 'var(--cds-chart-grid)');
+    const step = Math.max(1, Math.ceil(rows.length / Math.max(2, Math.floor((W - ml) / 70))));
+    svg.append('g').attr('transform', 'translate(0,' + (H - 22) + ')').call(d3.axisBottom(x).tickValues(rows.filter((_, i) => i % step === 0).map((r) => r.date)).tickFormat((d) => CA.dateShort(d3.utcParse('%Y-%m-%d')(d))).tickSize(0)).select('.domain').remove();
+    const b = svg.append('g').selectAll('g').data(rows).join('g');
+    b.append('rect').attr('x', (r) => x(r.date)).attr('width', Math.max(1, x.bandwidth())).attr('y', (r) => y(r.scoreUp)).attr('height', (r) => y(0) - y(r.scoreUp)).style('fill', 'var(--color-ok)');
+    b.append('rect').attr('x', (r) => x(r.date)).attr('width', Math.max(1, x.bandwidth())).attr('y', y(0)).attr('height', (r) => y(-r.scoreDown) - y(0)).style('fill', 'var(--color-bad)');
+    svg.append('line').attr('x1', ml).attr('x2', W - 6).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-axis)');
+    const tip = CA.tip(el);
+    svg.append('rect').attr('x', ml).attr('y', 0).attr('width', W - ml).attr('height', H - 22).attr('fill', 'transparent')
+      .on('pointermove pointerdown', (ev) => {
+        const [px] = d3.pointer(ev, svg.node()); const i = Math.max(0, Math.min(rows.length - 1, Math.floor((px - ml) / x.step()))); const r = rows[i]; if (!r) return;
+        tip.replaceChildren(CA.line(CA.dateK(r.t), ''), CA.line('상승', String(r.scoreUp), 'ca-up'), CA.line('하락', String(r.scoreDown), 'ca-dn'), CA.line('중립', String(r.scoreNeutral)));
+        tip.hidden = false; const cx = x(r.date); const tw = tip.offsetWidth; tip.style.left = Math.max(0, cx + 12 + tw > W ? cx - tw - 8 : cx + 12) + 'px'; tip.style.top = '4px';
+      }).on('pointerleave', () => { tip.hidden = true; });
+    el.appendChild(tip);
+  }
+
+  // RSI 차트
+  function drawRsi(el, sym, id) {
+    const { status, rows: all } = CA.rows(id);
+    if (status !== 'ok' || !all.length) { CA.placeholder(el, status, 150); return; }
+    const n = CA.range[sym], rows = n ? all.slice(-n) : all;
+    el.replaceChildren();
+    const W = Math.max(280, el.clientWidth), H = 170, ml = 28;
+    const y = d3.scaleLinear().domain([0, 100]).range([H - 22, 6]);
+    const x = d3.scaleUtc().domain(d3.extent(rows, (r) => r.t)).range([ml, W - 6]);
+    const svg = d3.select(el).append('svg').attr('height', H).attr('role', 'img').attr('aria-label', sym + ' RSI 14 변화');
+    const ya = svg.append('g').attr('transform', 'translate(' + ml + ',0)').call(d3.axisLeft(y).tickValues([30, 50, 70]));
+    ya.select('.domain').remove(); ya.selectAll('.tick line').attr('x2', W - ml - 6).style('stroke', 'var(--cds-chart-grid)');
+    svg.append('g').attr('transform', 'translate(0,' + (H - 22) + ')').call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - ml) / 80))).tickFormat(d3.utcFormat('%m/%d')).tickSize(0)).select('.domain').remove();
+    svg.append('path').datum(rows).attr('fill', 'none').style('stroke', dash.colors[0]).attr('stroke-width', 1.6).attr('d', d3.line().defined((r) => r.rsi14 != null).x((r) => x(r.t)).y((r) => y(r.rsi14)));
+    const tip = CA.tip(el), dot = svg.append('circle').attr('r', 3).style('fill', dash.colors[0]).attr('opacity', 0);
+    svg.append('rect').attr('x', ml).attr('y', 0).attr('width', W - ml).attr('height', H - 22).attr('fill', 'transparent')
+      .on('pointermove pointerdown', (ev) => {
+        const [px] = d3.pointer(ev, svg.node()); const t = x.invert(px); const i = Math.min(rows.length - 1, d3.bisector((r) => r.t).center(rows, t)); const r = rows[i]; if (!r || r.rsi14 == null) return;
+        dot.attr('cx', x(r.t)).attr('cy', y(r.rsi14)).attr('opacity', 1);
+        tip.replaceChildren(CA.line(CA.dateK(r.t), ''), CA.line('RSI', String(r.rsi14)));
+        tip.hidden = false; const cx = x(r.t), tw = tip.offsetWidth; tip.style.left = Math.max(0, cx + 12 + tw > W ? cx - tw - 8 : cx + 12) + 'px'; tip.style.top = '4px';
+      }).on('pointerleave', () => { tip.hidden = true; dot.attr('opacity', 0); });
+    el.appendChild(tip);
+  }
+
+  // 최근 10거래일 표
+  function drawTable(tbody, sym, id) {
+    const { status, rows } = CA.rows(id);
+    tbody.replaceChildren();
+    if (status !== 'ok') return;
+    const f = CA.fmt(sym);
+    rows.slice(-10).reverse().forEach((r) => {
+      const tr = document.createElement('tr');
+      const td = (v, cls) => { const c = document.createElement('td'); c.textContent = v; if (cls) c.className = cls; return c; };
+      tr.append(td(r.date), td(f(r.close)), td(f(r.bullConfirm), 'ca-up'), td(f(r.bearConfirm), 'ca-dn'), td(String(r.scoreUp), 'ca-up'), td(String(r.scoreDown), 'ca-dn'));
+      tbody.appendChild(tr);
+    });
+  }
+
+  for (const [sym, id] of [['418660', 'h418660'], ['NDX', 'hNDX']]) {
+    dash.draw('latest-' + sym, (el) => drawLatest(el, sym, id));
+    dash.draw('price-' + sym, (el) => drawPrice(el, sym, id));
+    dash.draw('score-' + sym, (el) => drawScore(el, sym, id));
+    dash.draw('rsi-' + sym, (el) => drawRsi(el, sym, id));
+    dash.draw('table-' + sym, (el) => drawTable(el, sym, id));
+  }
+</script>
+
+<script>
+  // 이동평균선 색, 탭과 기간 버튼
+  const rootEl = document.getElementById('dash-root');
+  if (rootEl) { rootEl.style.setProperty('--ca-ma20', dash.colors[1] || 'var(--cds-chart-muted)'); rootEl.style.setProperty('--ca-ma60', dash.colors[2] || 'var(--cds-chart-muted)'); rootEl.style.setProperty('--ca-ma200', dash.colors[3] || 'var(--cds-chart-muted)'); }
+  const tabs = document.querySelectorAll('.ca-tab');
+  const open = (secId) => {
+    tabs.forEach((b) => b.classList.toggle('on', b.dataset.tab === secId));
+    document.querySelectorAll('.ca-sec').forEach((s) => { s.hidden = s.id !== secId; });
+    dash.setLink(secId);
+  };
+  tabs.forEach((b) => b.addEventListener('click', () => open(b.dataset.tab)));
+  if (location.hash === '#sNDX' || location.hash === '#s418660') open(location.hash.slice(1));
+  document.querySelectorAll('.ca-sec').forEach((sec) => {
+    const sym = sec.dataset.sym;
+    const btns = sec.querySelectorAll('.ca-range button');
+    btns.forEach((b) => b.addEventListener('click', () => {
+      btns.forEach((o) => o.classList.toggle('on', o === b));
+      window.CA.range[sym] = +b.dataset.range;
+      ['price-', 'score-', 'rsi-'].forEach((k) => dash.draw(k + sym));
+    }));
+  });
+  window.addEventListener('beforeprint', () => document.querySelectorAll('.ca-sec').forEach((s) => { s.hidden = false; }));
+</script>

@@ -29,12 +29,18 @@ jobs:
         env:
           # 선택: 미국 종목 백업용 Alpha Vantage 무료 키 (Settings > Secrets에 직접 저장)
           ALPHAVANTAGE_KEY: ${{ secrets.ALPHAVANTAGE_KEY }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Daily analysis record
+        # 새 일봉으로 그날 분석을 history/analysis_<종목>.json 에 덧붙인다 (기록에 없는 날만)
+        run: node scripts/analyze.mjs
       - name: Commit
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data out
+          git add data out history
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
           git commit -m "data: $(TZ=Asia/Seoul date +%F)"
           git push
