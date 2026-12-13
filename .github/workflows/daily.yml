@@ -1,0 +1,40 @@
+name: daily-data
+
+on:
+  schedule:
+    # 매일 07:30 KST (= 22:30 UTC 전날). 미국 장 마감과 전날 한국 장 마감 이후.
+    - cron: "30 22 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Fetch prices and compute indicators
+        run: python scripts/update.py
+        env:
+          # 선택: 미국 종목 백업용 Alpha Vantage 무료 키 (Settings > Secrets에 직접 저장)
+          ALPHAVANTAGE_KEY: ${{ secrets.ALPHAVANTAGE_KEY }}
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data out
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "data: $(TZ=Asia/Seoul date +%F)"
+          git push
