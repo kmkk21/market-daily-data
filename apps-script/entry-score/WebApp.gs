@@ -7,9 +7,13 @@
  * 참고용 분석이며 매매 추천이 아닙니다.
  */
 
+// 바로가기 아이콘 (이 폴더의 icon-192.png). PR을 합친 뒤 브랜치를 지우면 main 주소로 바꾼다.
+var APP_ICON_URL = 'https://raw.githubusercontent.com/kmkk21/market-daily-data/claude/project-thread-w12orn/apps-script/entry-score/icon-192.png';
+
 function doGet() {
   return HtmlService.createTemplateFromFile('Index').evaluate()
     .setTitle('진입 점수')
+    .setFaviconUrl(APP_ICON_URL) // 홈 화면 바로가기 아이콘
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
     .addMetaTag('mobile-web-app-capable', 'yes')
     .addMetaTag('apple-mobile-web-app-capable', 'yes');
