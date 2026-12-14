@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <style>
   :root {
+    --ma20: #8e5bd0; --ma60: #d9822b;
     --bg: #f6f7f9; --card: #ffffff; --text: #16181d; --muted: #667085; --line: #e4e7ec;
     --good: #12805c; --good-bg: #e7f6ef; --bad: #c0362c; --bad-bg: #fdecea; --mid: #9a6700; --mid-bg: #fff6dc;
     --accent: #2b59c3;
@@ -46,6 +47,11 @@
   .band .mark { position: absolute; top: 5px; width: 2px; height: 16px; margin-left: -1px; }
   .band .mark.bear { background: var(--bad); } .band .mark.bull { background: var(--good); }
   .lines { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .gauge { width: 112px; height: 66px; display: block; }
+  .gauge text { font-weight: 700; }
+  .chart { width: 100%; height: auto; display: block; margin-top: 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .legend i { display: inline-block; width: 12px; height: 2px; vertical-align: middle; margin-right: 4px; }
   details { margin-top: 8px; }
   summary { color: var(--accent); font-size: 13px; cursor: pointer; }
   ul.parts { list-style: none; padding: 0; margin: 8px 0 0; }
@@ -138,8 +144,7 @@
     top.appendChild(left);
     if (!it.error) {
       var z = zone(it.score), right = el('div', z);
-      var sc = el('div', 'score', String(it.score)); sc.appendChild(el('small', null, ' 점'));
-      right.appendChild(sc);
+      right.appendChild(gauge(it.score, z));
       right.appendChild(el('div', 'pill', it.grade));
       right.style.textAlign = 'right';
       top.appendChild(right);
@@ -172,6 +177,15 @@
       lines.appendChild(el('span', null, '상승 확정선 ' + it.bullText));
       c.appendChild(lines);
 
+      if (it.chart && it.chart.closes && it.chart.closes.length > 5) {
+        c.appendChild(chart(it.chart));
+        var lg = el('div', 'legend');
+        [['종가', 'var(--text)'], ['20일선', 'var(--ma20)'], ['60일선', 'var(--ma60)'], ['상승 확정선', 'var(--good)'], ['하락 확정선', 'var(--bad)']].forEach(function (x) {
+          var sp = el('span'), ic = el('i'); ic.style.background = x[1]; sp.appendChild(ic); sp.appendChild(document.createTextNode(x[0])); lg.appendChild(sp);
+        });
+        c.appendChild(lg);
+      }
+
       var det = el('details'); det.appendChild(el('summary', null, '점수 근거 보기'));
       var ul = el('ul', 'parts');
       it.parts.forEach(function (p) {
@@ -188,6 +202,72 @@
     var wrap = el('div'); wrap.style.textAlign = 'right'; wrap.style.marginTop = '8px'; wrap.appendChild(del);
     c.appendChild(wrap);
     return c;
+  }
+
+  var NS = 'http://www.w3.org/2000/svg';
+  function svg(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // 반원 게이지: 0~100점, 30점·70점 눈금
+  function gauge(score, z) {
+    var g = svg('svg', { viewBox: '0 0 112 66', 'class': 'gauge', role: 'img', 'aria-label': score + '점' });
+    var cx = 56, cy = 58, r = 46;
+    var pt = function (v) { var a = Math.PI * (1 - v / 100); return [cx + r * Math.cos(a), cy - r * Math.sin(a)]; };
+    var arc = function (v0, v1) { var a = pt(v0), b = pt(v1); return 'M' + a[0] + ' ' + a[1] + ' A' + r + ' ' + r + ' 0 0 1 ' + b[0] + ' ' + b[1]; };
+    svg('path', { d: arc(0, 100), fill: 'none', stroke: 'var(--line)', 'stroke-width': 9, 'stroke-linecap': 'round' }, g);
+    if (score > 0) svg('path', { d: arc(0, Math.min(100, score)), fill: 'none', stroke: 'var(--' + (z === 'high' ? 'good' : z === 'low' ? 'bad' : 'mid') + ')', 'stroke-width': 9, 'stroke-linecap': 'round' }, g);
+    [STATE.low, STATE.high].forEach(function (v) {
+      var a = Math.PI * (1 - v / 100);
+      svg('line', { x1: cx + (r - 8) * Math.cos(a), y1: cy - (r - 8) * Math.sin(a), x2: cx + (r + 7) * Math.cos(a), y2: cy - (r + 7) * Math.sin(a), stroke: 'var(--muted)', 'stroke-width': 1.5 }, g);
+    });
+    var t = svg('text', { x: cx, y: cy - 4, 'text-anchor': 'middle', 'font-size': 24, fill: 'currentColor' }, g);
+    t.textContent = String(score);
+    return g;
+  }
+
+  // 최근 일봉 미니 차트: 종가, 20·60일선, 상승·하락 확정선, 오늘 가격(점선)
+  function chart(d) {
+    var W = 320, H = 130, L = 4, R = 58, T = 8, B = 18;
+    var vals = d.closes.concat(d.sma20, d.sma60, [d.bull, d.bear, d.price]).filter(function (v) { return v != null && isFinite(v); });
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), pad = (hi - lo) * 0.06 || 1;
+    lo -= pad; hi += pad;
+    var n = d.closes.length, step = (W - L - R) / n; // 마지막 칸은 오늘 가격 자리
+    var x = function (i) { return L + i * step; }, y = function (v) { return T + (H - T - B) * (hi - v) / (hi - lo); };
+    var g = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'chart', role: 'img', 'aria-label': '최근 ' + n + '거래일 종가와 확정선' });
+    var line = function (arr, color, width) {
+      var dpath = '', pen = false;
+      arr.forEach(function (v, i) { if (v == null) { pen = false; return; } dpath += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1) + ' '; pen = true; });
+      if (dpath) svg('path', { d: dpath, fill: 'none', stroke: color, 'stroke-width': width, 'stroke-linejoin': 'round' }, g);
+    };
+    var level = function (v, color, label) {
+      if (v == null) return;
+      svg('line', { x1: L, x2: W - R + 4, y1: y(v), y2: y(v), stroke: color, 'stroke-width': 1.2, 'stroke-dasharray': '4 3' }, g);
+      var t = svg('text', { x: W - R + 7, y: y(v) + 4, 'font-size': 10, fill: color }, g); t.textContent = label;
+    };
+    level(d.bull, 'var(--good)', fmtNum(d.bull));
+    level(d.bear, 'var(--bad)', fmtNum(d.bear));
+    line(d.sma60, 'var(--ma60)', 1.2);
+    line(d.sma20, 'var(--ma20)', 1.2);
+    line(d.closes, 'var(--text)', 1.8);
+    if (d.price != null) {
+      var lx = x(n - 1), ly = y(d.closes[n - 1]), px = x(n), py = y(d.price);
+      svg('line', { x1: lx, y1: ly, x2: px, y2: py, stroke: 'var(--accent)', 'stroke-width': 1.5, 'stroke-dasharray': '3 2' }, g);
+      svg('circle', { cx: px, cy: py, r: 3.5, fill: 'var(--accent)' }, g);
+    }
+    var foot = function (xx, anchor, text) { var t = svg('text', { x: xx, y: H - 4, 'font-size': 10, fill: 'var(--muted)', 'text-anchor': anchor }, g); t.textContent = text; };
+    if (d.firstDate) foot(L, 'start', d.firstDate.slice(5).replace('-', '/'));
+    if (d.lastDate) foot(x(n - 1), 'end', d.lastDate.slice(5).replace('-', '/'));
+    foot(x(n) + 2, 'start', '지금');
+    return g;
+  }
+
+  function fmtNum(v) {
+    var a = Math.abs(v), dec = a >= 1000 ? 0 : 2;
+    return Number(v).toFixed(dec).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
 
   function fail(e) {

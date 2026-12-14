@@ -88,7 +88,10 @@ function scoresPayload_(live) {
         var q = getQuote_(w), price = currentPrice_(w, q, lv), s = computeScore(lv, price);
         snap = saveSnapshot_(w, q, lv, price, s, now);
       }
+      var chart = null;
+      try { chart = chartData_(lv || getLevels_(w, now), snap.price); } catch (e2) { chart = null; } // 차트가 안 돼도 점수는 보여 준다
       return merge_(base, snap, {
+        chart: chart,
         open: isSessionOpen_(w.market, now),
         sourceText: snap.source === 'repo' ? '아침 분석 기준 (' + snap.levelsDate + ' 일봉까지)'
           : '한국투자증권 일봉으로 아침 분석과 같은 규칙 계산 (' + snap.levelsDate + ' 일봉까지)',

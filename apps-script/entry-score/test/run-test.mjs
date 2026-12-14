@@ -254,6 +254,12 @@ for (const [sym, market, csv] of [['418660', 'KR', '418660'], ['NDX', 'US', 'NDX
   assert.equal(sam.name, '삼성전자', '이름은 한국투자증권에서 채움');
   assert.equal(sam.source, 'kis'); assert.ok(sam.sourceText.includes('한국투자증권 일봉'));
   assert.ok(sam.score >= 0 && sam.score <= 100);
+  assert.equal(sam.chart.closes.length, 60, '미니 차트용 최근 60일 종가');
+  assert.equal(sam.chart.sma20.length, 60); assert.ok(sam.chart.sma60.every(v => v != null), '60일선도 다 채워짐');
+  assert.equal(sam.chart.bull, sam.bull); assert.equal(sam.chart.price, Math.round(sam.price * 10000) / 10000);
+  assert.ok(sam.chart.firstDate && sam.chart.lastDate === sam.levelsDate);
+  const ndxItem = d.items.find(i => i.id === 'NDX');
+  assert.ok(ndxItem.chart && ndxItem.chart.closes.length === 60, '저장소 분석 종목도 차트');
   console.log('추가한 종목:', sam.name, sam.score + '점', sam.grade, '|', sam.sourceText);
 
   d = ctx.appAddSymbol({ market: 'NAS', code: 'aapl', name: '애플' });

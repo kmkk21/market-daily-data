@@ -309,6 +309,7 @@ function levelsFromRow_(sym, row, bars, tick) {
     rsiDaily: row.rsi14, verdict: row.verdict,
     csvLastDate: bars.length ? bars[bars.length - 1].date : null,
     closes: closes.slice(-199),
+    dates: bars.slice(-CHART_BARS).map(function (b) { return b.date; }),
     rsiUp: rmaLast(up, 14), rsiDn: rmaLast(dn, 14),
   };
 }
@@ -459,6 +460,29 @@ function ymdShift_(ymd, days) {
   var t = Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8)) + days * 86400000;
   var d = new Date(t);
   return String(d.getUTCFullYear()) + ('0' + (d.getUTCMonth() + 1)).slice(-2) + ('0' + d.getUTCDate()).slice(-2);
+}
+
+var CHART_BARS = 60; // 앱 미니 차트에 그릴 최근 일봉 수
+
+/** 앱 미니 차트용: 최근 일봉 종가, 20·60일선, 확정선, 오늘 가격. 저장해 둔 기준(lv)으로만 만든다. */
+function chartData_(lv, price) {
+  var c = lv.closes || [], n = Math.min(CHART_BARS, c.length), from = c.length - n;
+  var r = function (x) { return x == null || !isFinite(x) ? null : Math.round(x * 10000) / 10000; };
+  var sma = function (k) {
+    var out = [];
+    for (var i = from; i < c.length; i++) {
+      if (i < k - 1) { out.push(null); continue; }
+      var s = 0; for (var j = i - k + 1; j <= i; j++) s += c[j];
+      out.push(r(s / k));
+    }
+    return out;
+  };
+  var dates = lv.dates || [];
+  return {
+    closes: c.slice(from).map(r), sma20: sma(20), sma60: sma(60),
+    firstDate: dates.length >= n ? dates[dates.length - n] : null, lastDate: dates.length ? dates[dates.length - 1] : lv.date,
+    bull: r(lv.bull), bear: r(lv.bear), price: r(price),
+  };
 }
 
 // ───────── 관심종목 목록 (앱에서 넣고 빼기) ─────────
