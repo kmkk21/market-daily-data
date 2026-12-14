@@ -35,4 +35,4 @@
 
 ## 장중 진입 점수 알림 (Google Apps Script)
 
-`apps-script/entry-score/`: 장 시간에 5분마다 한국투자증권 Open API 현재가로 0~100점 진입 점수를 계산해, 점수나 확정선을 넘나들 때만 Gmail로 알려 주는 Apps Script입니다. 위 매일 분석의 확정선·이동평균·RSI·근거 점수를 그대로 기준으로 씁니다. 설정 방법은 그 폴더의 README에 있습니다. 시험: `node apps-script/entry-score/test/run-test.mjs`. 참고용 분석이며 매매 추천이 아닙니다.
+`apps-script/entry-score/`: 장 시간에 5분마다 한국투자증권 Open API 현재가로 0~100점 진입 점수를 계산해, 점수나 확정선을 넘나들 때만 Gmail로 알려 주는 Apps Script입니다. 위 매일 분석의 확정선·이동평균·RSI·근거 점수를 그대로 기준으로 씁니다. 설정 방법은 그 폴더의 README에 있습니다. 같은 스크립트를 웹 앱으로 배포하면 휴대폰 홈 화면에서 점수를 보고 종목을 넣고 뺄 수 있습니다. 저장소에 매일 분석이 없는 종목은 한국투자증권 일봉으로 같은 엔진(`apps-script/entry-score/Engine.gs`, `node apps-script/entry-score/build-engine.mjs`로 만듦)을 돌려 계산합니다. 시험: `node apps-script/entry-score/test/run-test.mjs`. 참고용 분석이며 매매 추천이 아닙니다.

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #16181d; --muted: #667085; --line: #e4e7ec;
+    --good: #12805c; --good-bg: #e7f6ef; --bad: #c0362c; --bad-bg: #fdecea; --mid: #9a6700; --mid-bg: #fff6dc;
+    --accent: #2b59c3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --card: #181b21; --text: #eef0f3; --muted: #9aa3b2; --line: #2a2f38;
+      --good: #4cc38a; --good-bg: #15291f; --bad: #ff7b72; --bad-bg: #2d1715; --mid: #e3b341; --mid-bg: #2b2412;
+      --accent: #7aa2ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    padding: max(12px, env(safe-area-inset-top)) 12px max(24px, env(safe-area-inset-bottom)); }
+  header { display: flex; align-items: center; justify-content: space-between; margin: 4px 2px 10px; }
+  h1 { font-size: 20px; margin: 0; }
+  .sub { color: var(--muted); font-size: 12px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
+    border-radius: 10px; padding: 8px 12px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .name { font-weight: 600; font-size: 16px; }
+  .meta { color: var(--muted); font-size: 12px; }
+  .score { font-size: 34px; font-weight: 700; line-height: 1; text-align: right; }
+  .score small { font-size: 13px; font-weight: 500; color: var(--muted); }
+  .pill { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; margin-top: 4px; }
+  .high { color: var(--good); } .high .pill, .pill.high { background: var(--good-bg); color: var(--good); }
+  .low { color: var(--bad); } .low .pill, .pill.low { background: var(--bad-bg); color: var(--bad); }
+  .mid { color: var(--mid); } .mid .pill, .pill.mid { background: var(--mid-bg); color: var(--mid); }
+  .bar { height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 10px 0 6px; }
+  .bar > i { display: block; height: 100%; border-radius: 999px; }
+  .price { font-size: 15px; margin-top: 6px; }
+  .band { position: relative; height: 26px; margin: 8px 0 2px; }
+  .band .track { position: absolute; left: 0; right: 0; top: 12px; height: 2px; background: var(--line); }
+  .band .dot { position: absolute; top: 6px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--accent); border: 2px solid var(--card); }
+  .band .mark { position: absolute; top: 5px; width: 2px; height: 16px; margin-left: -1px; }
+  .band .mark.bear { background: var(--bad); } .band .mark.bull { background: var(--good); }
+  .lines { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  details { margin-top: 8px; }
+  summary { color: var(--accent); font-size: 13px; cursor: pointer; }
+  ul.parts { list-style: none; padding: 0; margin: 8px 0 0; }
+  ul.parts li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  ul.parts li b { white-space: nowrap; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .err { color: var(--bad); font-size: 13px; margin-top: 6px; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  .row > * { flex: 1; }
+  select, input { font: inherit; width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
+  .del { font-size: 12px; padding: 4px 8px; color: var(--muted); }
+  #toast { position: fixed; left: 12px; right: 12px; bottom: max(16px, env(safe-area-inset-bottom)); background: var(--text); color: var(--bg);
+    padding: 10px 14px; border-radius: 12px; font-size: 14px; display: none; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>진입 점수</h1>
+    <div class="sub" id="status">불러오는 중…</div>
+  </div>
+  <button id="refresh" onclick="load(true)">지금 시세로</button>
+</header>
+
+<div id="list"></div>
+
+<div class="card">
+  <div class="name">종목 추가</div>
+  <div class="meta">국내는 6자리 코드, 미국은 티커로 넣어요. 이름은 비워 두면 알아서 채워요.</div>
+  <div class="row">
+    <select id="market">
+      <option value="KR">국내</option>
+      <option value="NAS">미국 나스닥</option>
+      <option value="NYS">미국 뉴욕</option>
+      <option value="AMS">미국 아멕스</option>
+    </select>
+    <input id="code" placeholder="005930 또는 AAPL" autocapitalize="characters" autocomplete="off">
+  </div>
+  <div class="row">
+    <input id="nick" placeholder="이름 (선택)" maxlength="30" autocomplete="off">
+    <button class="primary" id="addBtn" onclick="addSymbol()">추가</button>
+  </div>
+</div>
+
+<footer id="foot"></footer>
+<div id="toast"></div>
+
+<script>
+  var STATE = null;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function zone(score) { return score >= STATE.high ? 'high' : score <= STATE.low ? 'low' : 'mid'; }
+  function timeText(ms) {
+    var d = new Date(ms), p = function (n) { return ('0' + n).slice(-2); };
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.style.display = 'block';
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, 3500);
+  }
+  function busy(on) {
+    document.getElementById('refresh').disabled = on;
+    document.getElementById('addBtn').disabled = on;
+  }
+
+  function render(data) {
+    STATE = data;
+    var list = document.getElementById('list');
+    list.textContent = '';
+    if (!data.items.length) list.appendChild(el('div', 'card meta', '아직 종목이 없어요. 아래에서 추가해 주세요.'));
+    data.items.forEach(function (it) { list.appendChild(card(it)); });
+    document.getElementById('status').textContent = timeText(data.at) + ' 기준 · 알림 ' +
+      (data.alertsOn ? '켜짐 (' + data.checkMinutes + '분마다, 장 시간에만)' : '꺼짐');
+    document.getElementById('foot').textContent = data.disclaimer + ' 점수는 근거의 개수를 묶은 것이지 확률이 아니에요.';
+  }
+
+  function card(it) {
+    var c = el('div', 'card');
+    var top = el('div', 'top');
+    var left = el('div');
+    left.appendChild(el('div', 'name', it.name));
+    left.appendChild(el('div', 'meta', it.code + ' · ' + it.marketText + (it.proxy ? ' · QQQ로 추정' : '')));
+    top.appendChild(left);
+    if (!it.error) {
+      var z = zone(it.score), right = el('div', z);
+      var sc = el('div', 'score', String(it.score)); sc.appendChild(el('small', null, ' 점'));
+      right.appendChild(sc);
+      right.appendChild(el('div', 'pill', it.grade));
+      right.style.textAlign = 'right';
+      top.appendChild(right);
+    }
+    c.appendChild(top);
+
+    if (it.error) {
+      c.appendChild(el('div', 'err', '확인 실패: ' + it.error));
+    } else {
+      var bar = el('div', 'bar'), fill = el('i');
+      fill.style.width = Math.max(2, it.score) + '%';
+      fill.style.background = 'var(--' + (zone(it.score) === 'high' ? 'good' : zone(it.score) === 'low' ? 'bad' : 'mid') + ')';
+      bar.appendChild(fill); c.appendChild(bar);
+
+      c.appendChild(el('div', 'price', '현재가 ' + it.priceText + (it.quoteCode ? ' (추정, ' + it.quoteCode + ' ' + it.quoteText + ' 기준)' : '') +
+        (it.open ? '' : ' · 장 시간이 아니라 마지막 가격')));
+
+      // 하락 확정선 ─ 현재가 ─ 상승 확정선
+      var band = el('div', 'band');
+      band.appendChild(el('div', 'track'));
+      var lo = Math.min(it.bear, it.price), hi = Math.max(it.bull, it.price), span = hi - lo || 1;
+      var at = function (v) { return (8 + 84 * (v - lo) / span) + '%'; };
+      var mb = el('div', 'mark bear'); mb.style.left = at(it.bear); band.appendChild(mb);
+      var mu = el('div', 'mark bull'); mu.style.left = at(it.bull); band.appendChild(mu);
+      var dot = el('div', 'dot'); dot.style.left = at(it.price);
+      band.appendChild(dot);
+      c.appendChild(band);
+      var lines = el('div', 'lines');
+      lines.appendChild(el('span', null, '하락 확정선 ' + it.bearText));
+      lines.appendChild(el('span', null, '상승 확정선 ' + it.bullText));
+      c.appendChild(lines);
+
+      var det = el('details'); det.appendChild(el('summary', null, '점수 근거 보기'));
+      var ul = el('ul', 'parts');
+      it.parts.forEach(function (p) {
+        var li = el('li'); li.appendChild(el('span', null, p.name + ' · ' + p.why)); li.appendChild(el('b', null, p.got + '/' + p.max));
+        ul.appendChild(li);
+      });
+      det.appendChild(ul);
+      c.appendChild(det);
+      c.appendChild(el('div', 'note', it.sourceText + ' · ' + timeText(it.at) + ' 계산'));
+    }
+
+    var del = el('button', 'del', '목록에서 빼기');
+    del.onclick = function () { removeSymbol(it); };
+    var wrap = el('div'); wrap.style.textAlign = 'right'; wrap.style.marginTop = '8px'; wrap.appendChild(del);
+    c.appendChild(wrap);
+    return c;
+  }
+
+  function fail(e) {
+    busy(false);
+    toast((e && e.message) ? e.message : String(e));
+    if (!STATE) document.getElementById('status').textContent = '불러오지 못했어요. 지금 시세로를 눌러 다시 시도해 주세요.';
+  }
+  function done(data) { busy(false); render(data); if (data.message) toast(data.message); }
+
+  function load(live) {
+    busy(true);
+    if (live) document.getElementById('status').textContent = '지금 시세로 계산 중…';
+    google.script.run.withSuccessHandler(done).withFailureHandler(fail).appScores(!!live);
+  }
+  function addSymbol() {
+    var code = document.getElementById('code').value.trim();
+    if (!code) { toast('종목코드를 넣어 주세요.'); return; }
+    busy(true);
+    document.getElementById('status').textContent = '일봉을 받아 기준을 계산하는 중…';
+    google.script.run.withSuccessHandler(function (d) {
+      document.getElementById('code').value = ''; document.getElementById('nick').value = ''; done(d);
+    }).withFailureHandler(fail).appAddSymbol({
+      market: document.getElementById('market').value, code: code, name: document.getElementById('nick').value
+    });
+  }
+  function removeSymbol(it) {
+    if (!confirm(it.name + ' 를 목록에서 뺄까요? 이 종목 알림도 멈춰요.')) return;
+    busy(true);
+    google.script.run.withSuccessHandler(done).withFailureHandler(fail).appRemoveSymbol(it.id);
+  }
+
+  load(false);
+</script>
+</body>
+</html>

@@ -12,6 +12,8 @@
  *     GITHUB_TOKEN                  (선택, 저장소가 비공개일 때만 필요한 읽기 전용 토큰)
  *     ALERT_EMAIL                   (선택, 비우면 이 스크립트 주인의 Gmail)
  * - 처음 한 번 setup 을 실행하면 5분마다 도는 트리거가 생긴다.
+ * - 웹 앱으로 배포하면 휴대폰에서 종목별 점수를 보고 종목을 넣고 뺄 수 있다 (WebApp.gs, Index.html).
+ *   종목 목록은 스크립트 속성 WATCHLIST 에 저장되고, 비어 있으면 아래 CONFIG.WATCHLIST 를 쓴다.
  *
  * 참고용 분석이며 매매 추천이 아닙니다.
  */
@@ -26,11 +28,14 @@ var CONFIG = {
   REARM: 5,                  // 같은 알림을 다시 보내려면 이만큼 되돌아와야 함 (깜빡임 방지)
   LINE_BUFFER_PCT: 0.2,      // 확정선을 다시 넘었다고 볼 여유(%)
   MAX_ALERTS_PER_DAY: 8,     // 하루 최대 알림 메일 수 (모든 종목 합계)
-  // 관심종목 목록. 한 줄에 한 종목.
+  MAX_WATCHLIST: 10,         // 앱에서 넣을 수 있는 최대 종목 수 (모의투자 키는 호출이 느려서)
+  DAILY_BARS: 300,           // 저장소 분석이 없는 종목에 쓸 일봉 수 (아침 분석과 같은 값이 나오는 데 충분)
+  // 기본 관심종목 목록. 앱에서 종목을 넣거나 빼면 스크립트 속성 WATCHLIST 가 대신 쓰인다.
   //  market: 'KR'(국내, 09:00~15:30) 또는 'US'(미국 정규장, 뉴욕 09:30~16:00)
   //  code:   시세를 받을 종목코드 (국내 6자리, 미국 티커)
   //  excd:   미국 거래소 코드 (NAS 나스닥, NYS 뉴욕, AMS 아멕스)
   //  levels: 저장소의 매일 분석 이름 (history/analysis_<levels>.json, data/<levels>.csv)
+  //          없으면 한국투자증권 일봉 300개로 아침 분석과 같은 엔진(Engine.gs)을 돌려 기준을 만든다
   //  proxy:  true 면 code 의 오늘 등락률을 levels 종목의 전날 종가에 곱해 추정 (지수처럼 직접 못 받는 종목)
   WATCHLIST: [
     { id: '418660', name: 'TIGER 미국나스닥100레버리지(합성)', market: 'KR', code: '418660', levels: '418660', tick: 1 },
@@ -76,7 +81,7 @@ function runCheck() {
   if (!lock.tryLock(5000)) return; // 앞 실행이 아직 도는 중이면 건너뜀
   try {
     var now = new Date();
-    var open = CONFIG.WATCHLIST.filter(function (w) { return isSessionOpen_(w.market, now); });
+    var open = getWatchlist_().filter(function (w) { return isSessionOpen_(w.market, now); });
     if (!open.length) return; // 장 시간이 아니면 아무것도 안 함 (API 호출도 안 함)
     open.forEach(function (w) {
       try { checkOne_(w, now); }
@@ -96,6 +101,7 @@ function checkOne_(w, now) {
   if (q.volume === 0) return; // 거래가 없으면 휴장일로 보고 건너뜀
   var price = currentPrice_(w, q, lv);
   var s = computeScore(lv, price);
+  saveSnapshot_(w, q, lv, price, s, now);
   var day = sessionDate_(w.market, now);
   var key = '_STATE_' + w.id;
   var props = PropertiesService.getScriptProperties();
@@ -212,19 +218,26 @@ function computeScore(lv, price) {
 // ───────── 매일 분석 불러오기 (하루 한 번, 저장해 두고 씀) ─────────
 
 function getLevels_(w, now) {
-  var sym = w.levels;
   var props = PropertiesService.getScriptProperties();
-  var key = '_LEVELS_' + sym;
+  var key = levelsKey_(w);
   var cached = JSON.parse(props.getProperty(key) || 'null');
   if (cached && cached.fetchedAt >= lastRefreshBoundary_(now).getTime()) { if (w.tick) cached.tick = w.tick; return cached; }
-  var hist = JSON.parse(githubRaw_('history/analysis_' + sym + '.json'));
-  var csv = githubRaw_('data/' + sym + '.csv');
-  var lv = buildLevels(sym, hist, csv);
+  var lv;
+  if (w.levels) { // 저장소의 매일 분석
+    var hist = JSON.parse(githubRaw_('history/analysis_' + w.levels + '.json'));
+    var csv = githubRaw_('data/' + w.levels + '.csv');
+    lv = buildLevels(w.levels, hist, csv);
+    lv.source = 'repo';
+  } else { // 저장소에 분석이 없는 종목: 한국투자증권 일봉으로 같은 엔진을 돌린다
+    lv = levelsFromBars(w, kisDailyBars_(w, now).bars);
+  }
   lv.fetchedAt = now.getTime();
   props.setProperty(key, JSON.stringify(lv));
   if (w.tick) lv.tick = w.tick;
   return lv;
 }
+
+function levelsKey_(w) { return w.levels ? '_LEVELS_' + w.levels : '_LEVELS_KIS_' + w.market + '_' + w.code; }
 
 /** 매일 07:30 KST 데이터 작업 뒤인 08:00 KST를 넘으면 새로 받는다 */
 function lastRefreshBoundary_(now) {
@@ -246,6 +259,38 @@ function buildLevels(sym, hist, csvText) {
     if (c[di] && isFinite(v) && v > 0 && c[di] <= row.date) bars.push({ date: c[di], close: v });
   }
   bars.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  var tick = row.close >= 1000 && Math.round(row.close) === row.close ? 1 : 0.01;
+  return levelsFromRow_(sym, row, bars, tick);
+}
+
+/** 일봉(오래된 것부터, 끝난 날만)으로 매일 분석과 같은 엔진을 돌려 장중 계산 기준을 만든다 */
+function levelsFromBars(w, bars) {
+  var tick = w.tick || (w.market === 'KR' ? 1 : 0.01);
+  var row = analyzeBarsRow(w.code, w.name || w.code, tick, bars);
+  var lv = levelsFromRow_(w.code, row, bars.map(function (b) { return { date: b.date, close: b.c }; }), tick);
+  lv.source = 'kis';
+  lv.barCount = bars.length;
+  return lv;
+}
+
+/** scripts/analyze.mjs 의 analyzeDay 와 같은 방법으로 그날의 분석 한 줄을 만든다 (장중 계산에 쓰는 값만) */
+function analyzeBarsRow(sym, name, tick, bars) {
+  if (bars.length < 120) throw new Error(sym + ' 일봉이 ' + bars.length + '개뿐이라 분석할 수 없어요 (120개 이상 필요). 상장한 지 얼마 안 된 종목은 아직 넣을 수 없어요.');
+  var B = bars.map(function (b) { return [Date.parse(b.date + 'T00:00:00Z') / 1000, b.o, b.h, b.l, b.c, b.v || 0]; });
+  var lastBar = B[B.length - 1];
+  var F = CA_ENGINE.analyze({ symbol: sym, resolution: 'D', now: lastBar[0] + 86400 * 7, bars: B, status: 'closed', isLog: false, studies: [],
+    info: { tick: tick, type: 'stock', desc: name, name: sym }, mine: [], shapes: 0, last: null, can: { success: true } }, null);
+  var ic = F.ichimoku || {}, up = 0, dn = 0, neu = 0;
+  F.score.rows.forEach(function (r) { if (r[1] === '🟢') up++; else if (r[1] === '🔴') dn++; else neu++; });
+  return {
+    date: F.chart.lastBar, close: F.chart.price, rsi14: F.momentum.rsi14,
+    cloudTop: ic.cloudTop == null ? null : ic.cloudTop, cloudBottom: ic.cloudBottom == null ? null : ic.cloudBottom,
+    bullConfirm: F.confirm.bull.price, bullConfirmKind: F.confirm.bull.kind, bearConfirm: F.confirm.bear.price, bearConfirmKind: F.confirm.bear.kind,
+    scoreUp: up, scoreDown: dn, scoreNeutral: neu, verdict: null,
+  };
+}
+
+function levelsFromRow_(sym, row, bars, tick) {
   var closes = bars.map(function (b) { return b.close; });
   // 와일더 RSI14의 마지막 평균 상승폭·하락폭
   var up = [], dn = [];
@@ -256,7 +301,6 @@ function buildLevels(sym, hist, csvText) {
     for (var j2 = n; j2 < a.length; j2++) e = (a[j2] + e * (n - 1)) / n;
     return e;
   };
-  var tick = row.close >= 1000 && Math.round(row.close) === row.close ? 1 : 0.01;
   return {
     sym: sym, date: row.date, close: row.close, tick: tick,
     bull: row.bullConfirm, bear: row.bearConfirm, bullKind: row.bullConfirmKind, bearKind: row.bearConfirmKind,
@@ -364,6 +408,87 @@ function currentPrice_(w, q, lv) {
   return lv.close * q.price / q.prevClose;
 }
 
+/**
+ * 일봉 (오래된 것부터, 끝난 거래일만). 저장소 분석이 없는 종목에 쓴다.
+ * 국내: 국내주식기간별시세[v1_국내주식-016] inquire-daily-itemchartprice (한 번에 100개)
+ * 미국: 해외주식 기간별시세[v1_해외주식-010] dailyprice (한 번에 100개)
+ */
+function kisDailyBars_(w, now) {
+  var want = CONFIG.DAILY_BARS, byDate = {}, name = null, calls = 0;
+  var cursor = Utilities.formatDate(now, w.market === 'US' ? TZ_US : TZ_KR, 'yyyyMMdd');
+  while (Object.keys(byDate).length < want && calls < Math.ceil(want / 100) + 1) {
+    calls++;
+    var rows;
+    if (w.market === 'KR') {
+      var j = kisGet_('/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice', 'FHKST03010100', {
+        FID_COND_MRKT_DIV_CODE: 'J', FID_INPUT_ISCD: w.code, FID_INPUT_DATE_1: ymdShift_(cursor, -200), FID_INPUT_DATE_2: cursor,
+        FID_PERIOD_DIV_CODE: 'D', FID_ORG_ADJ_PRC: '0' });
+      if (!name && j.output1 && j.output1.hts_kor_isnm) name = String(j.output1.hts_kor_isnm).trim();
+      rows = (j.output2 || []).map(function (r) {
+        return { d: r.stck_bsop_date, o: num_(r.stck_oprc), h: num_(r.stck_hgpr), l: num_(r.stck_lwpr), c: num_(r.stck_clpr), v: num_(r.acml_vol) };
+      });
+    } else {
+      var u = kisGet_('/uapi/overseas-price/v1/quotations/dailyprice', 'HHDFS76240000', {
+        AUTH: '', EXCD: w.excd || 'NAS', SYMB: w.code, GUBN: '0', BYMD: calls === 1 ? '' : cursor, MODP: '1' });
+      rows = (u.output2 || []).map(function (r) {
+        return { d: r.xymd, o: num_(r.open), h: num_(r.high), l: num_(r.low), c: num_(r.clos), v: num_(r.tvol) };
+      });
+    }
+    rows = rows.filter(function (r) { return /^\d{8}$/.test(String(r.d)) && r.c > 0 && r.h > 0 && r.l > 0; });
+    if (!rows.length) break;
+    var oldest = null;
+    rows.forEach(function (r) {
+      var d = String(r.d);
+      byDate[d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6)] = { o: r.o > 0 ? r.o : r.c, h: r.h, l: r.l, c: r.c, v: r.v || 0 };
+      if (!oldest || d < oldest) oldest = d;
+    });
+    var next = ymdShift_(oldest, -1);
+    if (next >= cursor) break;
+    cursor = next;
+    if (rows.length < 50) break; // 더 오래된 일봉이 없음 (상장 초기)
+  }
+  // 아직 끝나지 않은 오늘 봉은 뺀다 (장중 기준은 전날까지의 일봉)
+  var cut = lastClosedSessionDate_(w.market, now);
+  var bars = Object.keys(byDate).filter(function (d) { return d <= cut; }).sort().map(function (d) {
+    var b = byDate[d]; return { date: d, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v };
+  });
+  return { bars: bars.slice(-want), name: name };
+}
+
+function ymdShift_(ymd, days) {
+  var t = Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8)) + days * 86400000;
+  var d = new Date(t);
+  return String(d.getUTCFullYear()) + ('0' + (d.getUTCMonth() + 1)).slice(-2) + ('0' + d.getUTCDate()).slice(-2);
+}
+
+// ───────── 관심종목 목록 (앱에서 넣고 빼기) ─────────
+
+function getWatchlist_() {
+  var raw = PropertiesService.getScriptProperties().getProperty('WATCHLIST');
+  if (raw) {
+    var list = safeJson_(raw);
+    if (Array.isArray(list)) return list.filter(function (w) { return w && w.id && w.code && (w.market === 'KR' || w.market === 'US'); });
+  }
+  return CONFIG.WATCHLIST.map(function (w) { return JSON.parse(JSON.stringify(w)); });
+}
+
+function saveWatchlist_(list) {
+  PropertiesService.getScriptProperties().setProperty('WATCHLIST', JSON.stringify(list));
+}
+
+/** 앱에 보여 줄 마지막 계산 결과. 키나 설정 값은 넣지 않는다. */
+function saveSnapshot_(w, q, lv, price, s, now) {
+  var snap = {
+    at: now.getTime(), score: s.score, grade: s.grade, reason: s.reason,
+    parts: s.parts.map(function (p) { return { name: p.name, got: p.got, max: p.max, why: p.why }; }),
+    price: price, priceText: fmt_(price, lv.tick), quoteCode: w.proxy ? w.code : null, quoteText: w.proxy ? fmt_(q.price, 0.01) : null,
+    bull: lv.bull, bear: lv.bear, bullText: fmt_(lv.bull, lv.tick), bearText: fmt_(lv.bear, lv.tick),
+    levelsDate: lv.date, source: lv.source || (w.levels ? 'repo' : 'kis'), open: isSessionOpen_(w.market, now),
+  };
+  PropertiesService.getScriptProperties().setProperty('_SNAP_' + w.id, JSON.stringify(snap));
+  return snap;
+}
+
 // ───────── 시간 ─────────
 
 function isSessionOpen_(market, now) {
@@ -376,6 +501,16 @@ function isSessionOpen_(market, now) {
 
 function sessionDate_(market, now) {
   return Utilities.formatDate(now, market === 'US' ? TZ_US : TZ_KR, 'yyyy-MM-dd');
+}
+
+/** 끝난 마지막 거래일(이 날짜까지의 일봉만 쓴다). 장이 끝나기 전이면 오늘은 빼고, 끝났으면 오늘까지. */
+function lastClosedSessionDate_(market, now) {
+  var tz = market === 'US' ? TZ_US : TZ_KR;
+  var today = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  var hm = +Utilities.formatDate(now, tz, 'HHmm');
+  if (hm >= (market === 'US' ? 1600 : 1530)) return today;
+  var y = ymdShift_(today.replace(/-/g, ''), -1);
+  return y.slice(0, 4) + '-' + y.slice(4, 6) + '-' + y.slice(6);
 }
 
 // ───────── 메일 ─────────
@@ -415,9 +550,10 @@ function describe_(w, q, lv, price, s) {
 
 function buildNowReport_() {
   var now = new Date(), out = [];
-  CONFIG.WATCHLIST.forEach(function (w) {
+  getWatchlist_().forEach(function (w) {
     try {
       var lv = getLevels_(w, now), q = getQuote_(w), price = currentPrice_(w, q, lv), s = computeScore(lv, price);
+      saveSnapshot_(w, q, lv, price, s, now);
       out.push(w.name + ': ' + s.score + '점 (' + s.grade + ')' + (isSessionOpen_(w.market, now) ? '' : ' · 장 시간이 아니라 마지막 가격 기준'));
       out.push(s.reason);
       out.push(describe_(w, q, lv, price, s));
