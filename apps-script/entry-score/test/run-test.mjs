@@ -9,8 +9,9 @@ import assert from 'node:assert/strict';
 const HERE = import.meta.dirname, ROOT = path.resolve(HERE, '../../..');
 const code = fs.readFileSync(path.join(HERE, '..', 'Code.gs'), 'utf8');
 
-function makeEnv() {
-  const props = new Map([['KIS_APP_KEY', 'test-key'], ['KIS_APP_SECRET', 'test-secret'], ['GITHUB_TOKEN', 'test-gh']]);
+function makeEnv({ ghToken = true } = {}) {
+  const props = new Map([['KIS_APP_KEY', 'test-key'], ['KIS_APP_SECRET', 'test-secret']]);
+  if (ghToken) props.set('GITHUB_TOKEN', 'test-gh');
   const env = { mails: [], fetches: [], quote: { '418660': { price: 27000, prev: 27195, vol: 1000 }, QQQ: { price: 640.57, prev: 640.57, vol: 1000 } }, now: null };
   const P = { getProperty: k => (props.has(k) ? props.get(k) : null), setProperty: (k, v) => props.set(k, String(v)), deleteProperty: k => props.delete(k) };
   const parts = (d, tz) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(d).map(p => [p.type, p.value]));
@@ -37,6 +38,10 @@ function makeEnv() {
         let m;
         if ((m = /api\.github\.com\/repos\/[^/]+\/[^/]+\/contents\/([^?]+)/.exec(url))) {
           assert.equal(opt.headers.Authorization, 'Bearer test-gh');
+          return resp(200, fs.readFileSync(path.join(ROOT, decodeURIComponent(m[1])), 'utf8'));
+        }
+        if ((m = /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\/(.+)$/.exec(url))) {
+          assert.ok(!opt.headers || !opt.headers.Authorization, '토큰 없이 읽음');
           return resp(200, fs.readFileSync(path.join(ROOT, decodeURIComponent(m[1])), 'utf8'));
         }
         if (url.includes('/oauth2/tokenP')) {
@@ -144,5 +149,15 @@ function makeEnv() {
   env.now = new Date('2026-12-14T12:00:00+09:00').getTime();
   ctx.checkNow();
   console.log('\n--- checkNow ---\n' + env.mails[0].body);
+}
+// 6) 공개 저장소: GITHUB_TOKEN 없이도 설치·확인이 됨
+{
+  const { ctx, env } = makeEnv({ ghToken: false });
+  env.now = new Date('2026-12-14T12:00:00+09:00').getTime();
+  ctx.setup();
+  assert.equal(env.mails.length, 1);
+  assert.ok(env.fetches.some(u => u.startsWith('https://raw.githubusercontent.com/kmkk21/market-daily-data/main/history/')));
+  assert.ok(!env.fetches.some(u => u.includes('api.github.com')));
+  assert.ok(!env.mails[0].body.includes('확인 실패'));
 }
 console.log('\n모든 시험 통과');

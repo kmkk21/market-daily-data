@@ -9,7 +9,7 @@
  * - 키는 코드에 적지 않는다. 프로젝트 설정 > 스크립트 속성에 직접 넣는다.
  *     KIS_APP_KEY, KIS_APP_SECRET   (필수, 한국투자증권에서 받은 앱키·앱시크릿)
  *     KIS_MODE                      (선택, "모의" 또는 "실전". 비우면 "모의")
- *     GITHUB_TOKEN                  (필수, 저장소 읽기 전용 토큰)
+ *     GITHUB_TOKEN                  (선택, 저장소가 비공개일 때만 필요한 읽기 전용 토큰)
  *     ALERT_EMAIL                   (선택, 비우면 이 스크립트 주인의 Gmail)
  * - 처음 한 번 setup 을 실행하면 5분마다 도는 트리거가 생긴다.
  *
@@ -270,13 +270,21 @@ function buildLevels(sym, hist, csvText) {
 }
 
 function githubRaw_(path) {
-  var token = PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN');
-  var headers = { Accept: 'application/vnd.github.raw', 'X-GitHub-Api-Version': '2022-11-28' };
-  if (token) headers.Authorization = 'Bearer ' + token.trim();
-  var url = 'https://api.github.com/repos/' + CONFIG.REPO + '/contents/' + path + '?ref=' + encodeURIComponent(CONFIG.BRANCH);
+  var token = (PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN') || '').trim();
+  var url, headers = {};
+  if (token) { // 비공개 저장소: 토큰으로 API를 통해 읽는다
+    headers = { Accept: 'application/vnd.github.raw', 'X-GitHub-Api-Version': '2022-11-28', Authorization: 'Bearer ' + token };
+    url = 'https://api.github.com/repos/' + CONFIG.REPO + '/contents/' + path + '?ref=' + encodeURIComponent(CONFIG.BRANCH);
+  } else { // 공개 저장소: 토큰 없이 원본 파일 주소에서 읽는다 (API는 토큰 없으면 시간당 60번 제한)
+    url = 'https://raw.githubusercontent.com/' + CONFIG.REPO + '/' + CONFIG.BRANCH + '/' + path;
+  }
   var res = UrlFetchApp.fetch(url, { headers: headers, muteHttpExceptions: true });
   var code = res.getResponseCode();
-  if (code === 401 || code === 403 || code === 404) throw new Error('저장소의 ' + path + ' 를 읽지 못했어요 (' + code + '). GITHUB_TOKEN 이 맞는지, 이 저장소 읽기 권한이 있는지 확인해 주세요.');
+  if (code === 401 || code === 403 || code === 404) {
+    throw new Error('저장소의 ' + path + ' 를 읽지 못했어요 (' + code + '). ' + (token
+      ? 'GITHUB_TOKEN 이 맞는지, 이 저장소 읽기 권한이 있는지 확인해 주세요.'
+      : '저장소가 공개인지 확인해 주세요. 비공개라면 스크립트 속성에 GITHUB_TOKEN 을 넣어야 해요.'));
+  }
   if (code !== 200) throw new Error('저장소 읽기 실패 (' + code + '): ' + path);
   return res.getContentText('UTF-8');
 }
@@ -440,7 +448,7 @@ function sendMail_(subject, body) {
 // ───────── 작은 도구 ─────────
 
 function checkSettings_() {
-  var miss = ['KIS_APP_KEY', 'KIS_APP_SECRET', 'GITHUB_TOKEN'].filter(function (k) {
+  var miss = ['KIS_APP_KEY', 'KIS_APP_SECRET'].filter(function (k) {
     return !(PropertiesService.getScriptProperties().getProperty(k) || '').trim();
   });
   if (miss.length) throw new Error('스크립트 속성에 ' + miss.join(', ') + ' 가 없어요. 프로젝트 설정 > 스크립트 속성에서 추가해 주세요.');
