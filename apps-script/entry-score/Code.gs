@@ -11,6 +11,7 @@
  *     KIS_MODE                      (선택, "모의" 또는 "실전". 비우면 "모의")
  *     GITHUB_TOKEN                  (선택, 저장소가 비공개일 때만 필요한 읽기 전용 토큰)
  *     ALERT_EMAIL                   (선택, 비우면 이 스크립트 주인의 Gmail)
+ *     GITHUB_DISPATCH_TOKEN         (선택, 매일 07:30 아침 데이터 실행용. DailyData.gs 참고)
  * - 처음 한 번 setup 을 실행하면 5분마다 도는 트리거가 생긴다.
  * - 웹 앱으로 배포하면 휴대폰에서 종목별 점수를 보고 종목을 넣고 뺄 수 있다 (WebApp.gs, Index.html).
  *   종목 목록은 스크립트 속성 WATCHLIST 에 저장되고, 비어 있으면 아래 CONFIG.WATCHLIST 를 쓴다.
