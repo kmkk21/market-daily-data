@@ -1,22 +1,22 @@
 {
-  "run_at_kst": "2026-12-16 18:56",
+  "run_at_kst": "2026-12-17 11:41",
   "symbols": {
     "418660": {
       "ok": true,
       "source": "naver",
-      "last_date": "2026-12-16",
+      "last_date": "2026-12-17",
       "fallback_errors": []
     },
     "QQQ": {
       "ok": true,
       "source": "yahoo",
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-16",
       "fallback_errors": []
     },
     "NDX": {
       "ok": true,
       "source": "yahoo",
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-16",
       "fallback_errors": []
     }
   }
