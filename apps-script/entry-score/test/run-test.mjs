@@ -42,7 +42,7 @@ function makeEnv({ ghToken = true } = {}) {
         return { timeBased: () => b };
       },
     },
-    HtmlService: { createTemplateFromFile: f => ({ evaluate: () => { const o = { file: f, meta: {}, setTitle: t => { o.title = t; return o; }, addMetaTag: (k, v) => { o.meta[k] = v; return o; }, setFaviconUrl: u => { o.favicon = u; return o; } }; return o; } }) },
+    HtmlService: { createTemplateFromFile: f => ({ evaluate: () => { const o = { file: f, meta: {}, setTitle: t => { o.title = t; return o; }, setFaviconUrl: u => { o.icon = u; return o; }, addMetaTag: (k, v) => { o.meta[k] = v; return o; } }; return o; } }) },
     Session: { getEffectiveUser: () => ({ getEmail: () => 'me@example.com' }) },
     MailApp: { sendEmail: m => env.mails.push(m) },
     Utilities: {
@@ -75,6 +75,9 @@ function makeEnv({ ghToken = true } = {}) {
           return resp(200, JSON.stringify({ access_token: 'tok', access_token_token_expired: '2099-01-01 00:00:00', expires_in: 86400 }));
         }
         assert.equal(opt.headers.authorization, 'Bearer tok');
+        const bad = env.failNext && env.failNext.shift(); // 시세 서버 오류 흉내
+        if (bad === 'throw') throw new Error('사용할 수 없는 주소: ' + url);
+        if (bad) return resp(bad.code || 200, JSON.stringify(bad));
         const qp = Object.fromEntries(new URL(url).searchParams);
         if (url.includes('/domestic-stock/v1/quotations/inquire-daily-itemchartprice')) {
           assert.equal(opt.headers.tr_id, 'FHKST03010100');
@@ -132,6 +135,27 @@ function makeEnv({ ghToken = true } = {}) {
       console.log('  가격', p.toFixed(2), '→', s.score, s.grade, '|', s.reason);
     }
   }
+}
+
+// 1-2) 한국투자증권 서버의 일시 오류는 다시 부르고, 계속되면 정해진 횟수에서 멈춘다
+{
+  const mci = { rt_cd: '1', msg_cd: 'TEST0001', msg1: '호출 후처리(MCI전송) 오류' };
+  const w = { market: 'KR', code: '418660' };
+  const quotes = env => env.fetches.filter(u => u.includes('/quotations/')).length;
+  for (const bad of [mci, 'throw', { code: 502 }]) {
+    const { ctx, env } = makeEnv();
+    env.failNext = [bad, bad];
+    assert.equal(ctx.getQuote_(w).price, 27000, '두 번 실패해도 세 번째에 성공');
+    assert.equal(quotes(env), 3);
+  }
+  const { ctx, env } = makeEnv();
+  env.failNext = Array(50).fill(mci);
+  for (let i = 0; i < 5; i++) assert.throws(() => ctx.getQuote_(w), /잠깐 응답하지 못했어요.*MCI/);
+  assert.equal(quotes(env), 5 + 4, '재시도는 한 번 실행에 모두 4번까지');
+  const other = makeEnv();
+  other.env.failNext = [{ rt_cd: '1', msg_cd: 'TEST0002', msg1: '없는 종목' }];
+  assert.throws(() => other.ctx.getQuote_(w), /시세 조회 실패/);
+  assert.equal(quotes(other.env), 1, '다른 오류는 다시 부르지 않음');
 }
 
 // 2) 국내 장중: 알림은 넘나들 때만, 같은 사건은 하루 한 번
