@@ -65,6 +65,7 @@
 | `KIS_MODE` | `모의` (실전 키로 바꾸면 `실전`) |
 | `GITHUB_TOKEN` | 저장소가 비공개일 때만 2단계 토큰 (공개면 넣지 않음) |
 | `ALERT_EMAIL` | 비워 두면 이 구글 계정 Gmail로 갑니다 (선택) |
+| `GITHUB_DISPATCH_TOKEN` | 매일 아침 데이터 실행용 토큰 (아래 "아침 일봉 데이터" 참고, 선택) |
 
 ### 5. 처음 실행하기
 
@@ -77,6 +78,31 @@
 - `checkNow`: 장 시간과 상관없이 지금 점수를 메일로 받습니다.
 - `stopAlerts`: 알림을 끕니다. 다시 켜려면 `setup`을 실행합니다.
 - 왼쪽 **실행** 메뉴에서 5분마다 돈 기록과 오류를 볼 수 있습니다.
+
+## 아침 일봉 데이터 (매일 07:30 무렵)
+
+GitHub의 예약 실행(cron)은 몇 시간씩 늦거나 건너뛰는 일이 있어서, 이 스크립트가 매일 07:30 무렵 저장소의 `daily-data` 워크플로를 직접 실행시킵니다(`DailyData.gs`). 데이터 받기·지표·분석 기록·커밋은 지금처럼 GitHub Actions가 하고, 직접 실행시키면 보통 1분 안에 끝나서 08:10 아침 분석보다 먼저 들어갑니다. 실패하면 한 번 더 시도하고, 그래도 안 되면 "[아침 데이터] 실행 실패" 메일이 옵니다. 성공하면 메일은 오지 않습니다.
+
+### 1. 실행용 GitHub 토큰 만들기
+
+1. github.com에 로그인 → 오른쪽 위 프로필 → **Settings** → 맨 아래 **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
+2. 이름은 `apps-script-daily-data`처럼, 만료일은 1년 정도로 정합니다.
+3. **Repository access**는 **Only select repositories**에서 `market-daily-data` 하나만 고릅니다.
+4. **Permissions → Repository permissions → Actions**를 **Read and write**로 바꿉니다. 다른 권한은 건드리지 않습니다(Metadata 읽기는 자동으로 붙습니다). 이 토큰으로는 워크플로를 실행하고 실행 기록을 보는 것만 할 수 있고, 파일을 고치거나 지울 수는 없습니다.
+5. **Generate token**을 누르고 나온 값을 복사합니다. 채팅이나 메일에 붙여 넣지 마세요.
+
+### 2. 스크립트 속성에 넣고 실행하기
+
+1. Apps Script **프로젝트 설정** → **스크립트 속성**에 `GITHUB_DISPATCH_TOKEN`을 추가하고 1단계 토큰을 넣어 저장합니다. (`GITHUB_TOKEN`과는 다른 속성입니다.)
+2. **편집기**에서 함수 목록의 `setupDailyData`를 고르고 **실행**합니다. 트리거 권한을 물으면 허용합니다.
+3. 1~2분 뒤 **[아침 데이터] 설정 완료** 메일이 오고, 지금 한 번 실행해 본 결과가 적혀 있습니다.
+
+- `dailyDataNow`: 시간과 상관없이 지금 한 번 데이터를 받습니다.
+- `stopDailyData`: 매일 실행을 끕니다. `stopAlerts`는 5분 알림만 끄고 이건 건드리지 않습니다.
+- 토큰이 만료되면 실패 메일이 옵니다. 새 토큰을 만들어 속성 값만 바꾸면 됩니다.
+- 구글 시간 트리거는 정한 시각 앞뒤 15분 안에서 돕니다(07:15~07:45).
+
+GitHub 쪽 `cron` 예약은 이 스크립트가 하루 이상 제대로 도는 것을 확인한 뒤에 `.github/workflows/daily.yml`에서 빼면 됩니다. 그 전까지 둘 다 돌아도, 나중에 도는 쪽은 바뀐 데이터가 없어서 아무것도 커밋하지 않습니다. 손으로 돌리는 `workflow_dispatch`는 남겨 둡니다.
 
 ## 휴대폰 앱처럼 쓰기 (웹 앱)
 

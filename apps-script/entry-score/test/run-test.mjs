@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 const HERE = import.meta.dirname, ROOT = path.resolve(HERE, '../../..');
 const DIR = path.join(HERE, '..');
 // Apps Script는 프로젝트의 .gs 파일을 모두 한 전역에서 읽는다
-const code = ['Engine.gs', 'Code.gs', 'WebApp.gs'].map(f => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n');
+const code = ['Engine.gs', 'Code.gs', 'WebApp.gs', 'DailyData.gs'].map(f => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n');
 
 // 가짜 한국투자증권 일봉: 저장소 CSV 를 그대로 쓴다 (새 종목 시험용)
 function csvBars(sym) {
@@ -23,7 +23,7 @@ function makeEnv({ ghToken = true } = {}) {
   const props = new Map([['KIS_APP_KEY', 'test-key'], ['KIS_APP_SECRET', 'test-secret']]);
   if (ghToken) props.set('GITHUB_TOKEN', 'test-gh');
   const env = { mails: [], fetches: [], quote: { '418660': { price: 27000, prev: 27195, vol: 1000 }, QQQ: { price: 640.57, prev: 640.57, vol: 1000 } }, now: null,
-    daily: { KR: {}, US: {} }, triggers: [] };
+    daily: { KR: {}, US: {} }, triggers: [], gh: () => { throw new Error('gh not mocked'); } };
   const P = { getProperty: k => (props.has(k) ? props.get(k) : null), setProperty: (k, v) => props.set(k, String(v)), deleteProperty: k => props.delete(k) };
   const parts = (d, tz) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(d).map(p => [p.type, p.value]));
   const resp = (code, body) => ({ getResponseCode: () => code, getContentText: () => body });
@@ -35,13 +35,18 @@ function makeEnv({ ghToken = true } = {}) {
     ScriptApp: {
       getProjectTriggers: () => env.triggers.slice(),
       deleteTrigger: t => { env.triggers = env.triggers.filter(x => x !== t); },
-      newTrigger: fn => ({ timeBased: () => ({ everyMinutes: () => ({ create: () => { env.triggers.push({ getHandlerFunction: () => fn }); } }) }) }),
+      newTrigger: fn => {
+        const t = { getHandlerFunction: () => fn, spec: {} };
+        const b = { everyMinutes: m => { t.spec.minutes = m; return b; }, atHour: h => { t.spec.hour = h; return b; }, nearMinute: m => { t.spec.minute = m; return b; },
+          everyDays: d => { t.spec.days = d; return b; }, inTimezone: z => { t.spec.tz = z; return b; }, create: () => { env.triggers.push(t); return t; } };
+        return { timeBased: () => b };
+      },
     },
     HtmlService: { createTemplateFromFile: f => ({ evaluate: () => { const o = { file: f, meta: {}, setTitle: t => { o.title = t; return o; }, setFaviconUrl: u => { o.icon = u; return o; }, addMetaTag: (k, v) => { o.meta[k] = v; return o; } }; return o; } }) },
     Session: { getEffectiveUser: () => ({ getEmail: () => 'me@example.com' }) },
     MailApp: { sendEmail: m => env.mails.push(m) },
     Utilities: {
-      sleep: () => {},
+      sleep: ms => { if (env.sleepAdvances && env.now != null) env.now += ms; },
       formatDate: (d, tz, pat) => {
         const p = parts(d, tz);
         const dow = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[p.weekday];
@@ -52,6 +57,7 @@ function makeEnv({ ghToken = true } = {}) {
       fetch: (url, opt = {}) => {
         env.fetches.push(url);
         let m;
+        if (url.includes('/actions/workflows/')) return env.gh(url, opt);
         if ((m = /api\.github\.com\/repos\/[^/]+\/[^/]+\/contents\/([^?]+)/.exec(url))) {
           assert.equal(opt.headers.Authorization, 'Bearer test-gh');
           const f = path.join(ROOT, decodeURIComponent(m[1]));
@@ -322,4 +328,88 @@ for (const [sym, market, csv] of [['418660', 'KR', '418660'], ['NDX', 'US', 'NDX
   ctx.CONFIG.MAX_WATCHLIST = 3;
   assert.throws(() => ctx.appAddSymbol({ market: 'KR', code: '005930' }), /3개까지/);
 }
+
+// 7) 아침 일봉 데이터: workflow_dispatch 로 실행시키고 끝날 때까지 기다림
+{
+  const mk = (script) => {
+    const { ctx, env, props } = makeEnv();
+    env.now = new Date('2026-12-15T07:30:00+09:00').getTime();
+    env.sleepAdvances = true;
+    props.set('GITHUB_DISPATCH_TOKEN', 'test-dispatch');
+    const calls = [];
+    env.gh = (url, opt) => {
+      assert.equal(opt.headers.Authorization, 'Bearer test-dispatch');
+      assert.ok(url.startsWith('https://api.github.com/repos/kmkk21/market-daily-data/actions/workflows/daily.yml/'));
+      calls.push(opt.method + ' ' + url.replace(/^.*daily\.yml/, ''));
+      return script(url, opt, env, calls);
+    };
+    return { ctx, env, props, calls };
+  };
+  const resp = (code, body) => ({ getResponseCode: () => code, getContentText: () => (typeof body === 'string' ? body : JSON.stringify(body)) });
+  const runAt = (env, status, conclusion, id = 1) => ({ workflow_runs: [{ id, status, conclusion, created_at: new Date(env.now - 5000).toISOString(), html_url: 'https://github.com/x/actions/runs/' + id }] });
+
+  // 성공: 요청 → 진행 중 → 끝, 메일 없음
+  {
+    let polls = 0;
+    const { ctx, env, calls } = mk((url, opt, env) => {
+      if (opt.method === 'post') { assert.equal(JSON.parse(opt.payload).ref, 'main'); return resp(204, ''); }
+      polls++;
+      return resp(200, runAt(env, polls < 3 ? 'in_progress' : 'completed', polls < 3 ? null : 'success'));
+    });
+    const r = ctx.runDailyData();
+    assert.equal(r.ok, true, r.text);
+    assert.equal(env.mails.length, 0, '성공하면 메일 없음');
+    assert.equal(calls.filter(c => c.startsWith('post')).length, 1);
+    console.log('아침 데이터 성공:', r.text);
+  }
+  // 실패 → 한 번 더 → 또 실패 → 메일
+  {
+    const { ctx, env, calls } = mk((url, opt, env) => (opt.method === 'post' ? resp(204, '') : resp(200, runAt(env, 'completed', 'failure'))));
+    const r = ctx.runDailyData();
+    assert.equal(r.ok, false);
+    assert.equal(calls.filter(c => c.startsWith('post')).length, 2, '실패하면 한 번 더 시도');
+    assert.equal(env.mails.length, 1);
+    assert.ok(env.mails[0].subject.includes('실행 실패'));
+    console.log('아침 데이터 실패 메일:', env.mails[0].subject);
+  }
+  // 토큰 권한 없음(403): 다시 시도하지 않고 메일, 6분 한도 안
+  {
+    const { ctx, env, calls } = mk(() => resp(403, '{"message":"Resource not accessible"}'));
+    const t0 = env.now;
+    const r = ctx.runDailyData();
+    assert.equal(r.ok, false);
+    assert.equal(calls.length, 1);
+    assert.ok(env.mails[0].body.includes('Actions 읽기·쓰기'));
+    assert.ok(env.now - t0 < 6 * 60 * 1000);
+  }
+  // 토큰 없음: 메일로 알림
+  {
+    const { ctx, env, props } = mk(() => resp(204, ''));
+    props.delete('GITHUB_DISPATCH_TOKEN');
+    const r = ctx.runDailyData();
+    assert.equal(r.ok, false);
+    assert.ok(env.mails[0].body.includes('GITHUB_DISPATCH_TOKEN'));
+  }
+  // 최악의 경우(두 번 다 시간 초과)도 6분 안
+  {
+    const { ctx, env } = mk((url, opt, env) => (opt.method === 'post' ? resp(204, '') : resp(200, { workflow_runs: [] })));
+    const t0 = env.now;
+    ctx.runDailyData();
+    assert.ok(env.now - t0 < 6 * 60 * 1000, '두 번 시도해도 6분 안: ' + (env.now - t0) / 1000 + '초');
+  }
+  // setupDailyData: 07:30 트리거 하나, 5분 트리거는 그대로
+  {
+    const { ctx, env } = mk((url, opt, env) => (opt.method === 'post' ? resp(204, '') : resp(200, runAt(env, 'completed', 'success'))));
+    env.triggers.push({ getHandlerFunction: () => 'runCheck', spec: { minutes: 5 } });
+    ctx.setupDailyData(); ctx.setupDailyData();
+    const d = env.triggers.filter(t => t.getHandlerFunction() === 'runDailyData');
+    assert.equal(d.length, 1, '두 번 실행해도 트리거 하나');
+    assert.deepEqual({ ...d[0].spec }, { hour: 7, minute: 30, days: 1, tz: 'Asia/Seoul' });
+    assert.equal(env.triggers.filter(t => t.getHandlerFunction() === 'runCheck').length, 1, '5분 알림 트리거는 그대로');
+    ctx.stopAlerts();
+    assert.equal(env.triggers.filter(t => t.getHandlerFunction() === 'runDailyData').length, 1, 'stopAlerts 는 아침 데이터 트리거를 건드리지 않음');
+    console.log('setupDailyData 메일:', env.mails.at(-1).subject);
+  }
+}
+
 console.log('\n모든 시험 통과');
