@@ -368,9 +368,21 @@ function kisToken_(forceNew) {
   return j.access_token;
 }
 
-function kisGet_(path, trId, params, retried) {
+// 한국투자증권 서버의 일시 오류(예: "호출 후처리(MCI전송) 오류")나 접속 실패는 잠깐 쉬고 다시 부른다.
+// 서버가 오래 멈췄을 때 실행 시간을 다 쓰지 않게, 한 번 실행에서 모든 종목을 합쳐 이만큼만 다시 부른다.
+var KIS_RETRY_LEFT = 4;
+
+function kisRetryLater_(tries) {
+  if (tries >= 2 || KIS_RETRY_LEFT <= 0) return false;
+  KIS_RETRY_LEFT--;
+  Utilities.sleep(1500 * (tries + 1));
+  return true;
+}
+
+function kisGet_(path, trId, params, retried, tries) {
+  tries = tries || 0;
   var qs = Object.keys(params).map(function (k) { return k + '=' + encodeURIComponent(params[k]); }).join('&');
-  var res = UrlFetchApp.fetch(kisBase_() + path + '?' + qs, {
+  var opt = {
     method: 'get', muteHttpExceptions: true,
     headers: {
       'content-type': 'application/json; charset=utf-8',
@@ -378,7 +390,13 @@ function kisGet_(path, trId, params, retried) {
       appkey: prop_('KIS_APP_KEY'), appsecret: prop_('KIS_APP_SECRET'),
       tr_id: trId, custtype: 'P',
     },
-  });
+  };
+  var res;
+  try { res = UrlFetchApp.fetch(kisBase_() + path + '?' + qs, opt); }
+  catch (e) {
+    if (kisRetryLater_(tries)) return kisGet_(path, trId, params, retried, tries + 1);
+    throw new Error('한국투자증권 서버에 접속하지 못했어요. 잠시 뒤 다시 확인해요. (' + String(e.message).split('http')[0].trim() + ')');
+  }
   // 모의투자는 초당 호출 수가 적어서 호출 사이를 띄운다
   Utilities.sleep(kisMode_() === '실전' ? 150 : 1100);
   var j = safeJson_(res.getContentText('UTF-8')) || {};
@@ -386,9 +404,13 @@ function kisGet_(path, trId, params, retried) {
   var msg = (j.msg_cd || res.getResponseCode()) + ' ' + (j.msg1 || '');
   if (!retried && /EGW00123|EGW00121|token|토큰/i.test(msg)) { // 토큰 만료 → 새로 받고 한 번 더
     PropertiesService.getScriptProperties().deleteProperty('_KIS_TOKEN');
-    return kisGet_(path, trId, params, true);
+    return kisGet_(path, trId, params, true, tries);
   }
-  if (!retried && /EGW00201|초당/.test(msg)) { Utilities.sleep(1500); return kisGet_(path, trId, params, true); }
+  if (!retried && /EGW00201|초당/.test(msg)) { Utilities.sleep(1500); return kisGet_(path, trId, params, true, tries); }
+  if (/후처리|MCI/i.test(msg) || res.getResponseCode() >= 500 && !j.msg_cd) {
+    if (kisRetryLater_(tries)) return kisGet_(path, trId, params, retried, tries + 1);
+    throw new Error('한국투자증권 서버가 잠깐 응답하지 못했어요. 잠시 뒤 다시 확인해요. (' + msg + ')');
+  }
   throw new Error('시세 조회 실패: ' + msg);
 }
 
