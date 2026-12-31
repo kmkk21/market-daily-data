@@ -1,5 +1,5 @@
 {
-  "run_at_kst": "2026-12-30 11:55",
+  "run_at_kst": "2026-12-31 11:57",
   "symbols": {
     "418660": {
       "ok": true,
@@ -10,13 +10,13 @@
     "QQQ": {
       "ok": true,
       "source": "yahoo",
-      "last_date": "2026-12-29",
+      "last_date": "2026-12-30",
       "fallback_errors": []
     },
     "NDX": {
       "ok": true,
       "source": "yahoo",
-      "last_date": "2026-12-29",
+      "last_date": "2026-12-30",
       "fallback_errors": []
     }
   }
