@@ -32,3 +32,7 @@
 4. `datasets/h418660`, `datasets/hNDX`를 db_get으로 읽어 version을 확인하고, db_write `update`로 `source.url`을 새 `/_blob/<id>`로, `updated.at`을 지금 시각으로 바꿉니다 (ifVersion 필수).
 5. 예전 파일은 delete_asset으로 지워도 됩니다.
 6. 각 기록의 마지막 줄 `verdict`를 아침 메시지에 씁니다. 참고용 분석이며 매매 추천이 아닙니다.
+
+## 장중 진입 점수 알림 (Google Apps Script)
+
+`apps-script/entry-score/`: 장 시간에 5분마다 한국투자증권 Open API 현재가로 0~100점 진입 점수를 계산해, 점수나 확정선을 넘나들 때만 Gmail로 알려 주는 Apps Script입니다. 위 매일 분석의 확정선·이동평균·RSI·근거 점수를 그대로 기준으로 씁니다. 설정 방법은 그 폴더의 README에 있습니다. 시험: `node apps-script/entry-score/test/run-test.mjs`. 참고용 분석이며 매매 추천이 아닙니다.
